@@ -80,6 +80,7 @@ class VeiculoController extends Controller
     {
         $veiculo = DB::transaction(function () use ($request) {
             $veiculo = Veiculo::lockForUpdate()->findOrFail($request->VEICULO_ID);
+            $this->validarSemEquipeAtiva($veiculo, $request->VEICULO_ATIVO, $request->TG_SITUACAO_VEICULO_ID);
             $veiculo->fill($request->validated());
             $veiculo->VEICULO_IDENTIFICACAO = mb_strtoupper($veiculo->VEICULO_IDENTIFICACAO, 'UTF-8');
         
@@ -140,6 +141,7 @@ class VeiculoController extends Controller
     public function deletar(Request $request)
     {
         $veiculo = Veiculo::findOrFail($request->id);
+        $this->validarSemEquipeAtiva($veiculo, 0, $veiculo->TG_SITUACAO_VEICULO_ID);
         $veiculo->VEICULO_ATIVO = 0;
         $veiculo->save();
 
@@ -154,9 +156,42 @@ class VeiculoController extends Controller
         ]);
 
         $veiculo = Veiculo::findOrFail($request->VEICULO_ID);
+        $this->validarSemEquipeAtiva($veiculo, $veiculo->VEICULO_ATIVO, $request->TG_SITUACAO_VEICULO_ID);
         $veiculo->TG_SITUACAO_VEICULO_ID = $request->TG_SITUACAO_VEICULO_ID;
         $veiculo->save();
 
         return response($veiculo);
+    }
+
+    /**
+     * Impede que o veículo seja desativado ou fique inoperante enquanto houver
+     * equipe ativa vinculada a ele. Só bloqueia quando há mudança de fato
+     * (estava ativo/operante e passaria a inativo/inoperante).
+     */
+    private function validarSemEquipeAtiva(Veiculo $veiculo, $novoAtivo, $novaSituacao)
+    {
+        $desativando = (int) $veiculo->VEICULO_ATIVO === 1 && (int) $novoAtivo === 0;
+        $tornandoInoperante = (int) $veiculo->TG_SITUACAO_VEICULO_ID === 1 && (int) $novaSituacao !== 1;
+
+        if (!$desativando && !$tornandoInoperante) {
+            return;
+        }
+
+        $equipes = $veiculo->equipesAtivas()->orderBy('EQUIPE_DATA')->get();
+        if ($equipes->isEmpty()) {
+            return;
+        }
+
+        $lista = $equipes->map(function ($equipe) {
+            $data = $equipe->EQUIPE_DATA ? Carbon::parse($equipe->EQUIPE_DATA)->format('d/m/Y') : '-';
+            return "Equipe #{$equipe->EQUIPE_ID} ({$equipe->EQUIPE_TURNO} - {$data})";
+        })->implode(', ');
+
+        $acao = $desativando ? 'desativar' : 'deixar inoperante';
+        $campo = $desativando ? 'VEICULO_ATIVO' : 'TG_SITUACAO_VEICULO_ID';
+
+        throw \Illuminate\Validation\ValidationException::withMessages([
+            $campo => ["Não é possível {$acao} o veículo {$veiculo->VEICULO_IDENTIFICACAO}: há equipe(s) ativa(s) vinculada(s) a ele: {$lista}. Desative a equipe primeiro."]
+        ]);
     }
 }

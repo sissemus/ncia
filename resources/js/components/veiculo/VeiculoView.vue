@@ -15,7 +15,7 @@
 
             <v-card-text>
                 <v-row>
-                    <v-col cols="12" md="4">
+                    <v-col cols="12" md="3">
                         <v-text-field label="Identificação do Veículo" autocomplete="off" hide-details
                             v-model="veiculoPesquisa.VEICULO_IDENTIFICACAO"></v-text-field>
                     </v-col>
@@ -27,7 +27,7 @@
                         <v-select label="Situação para Uso" :items="situacoesVeiculo" item-value="COLUNA_ID" item-text="DESCRICAO"
                             clearable hide-details v-model="veiculoPesquisa.TG_SITUACAO_VEICULO_ID"></v-select>
                     </v-col>
-                    <v-col cols="12" md="2">
+                    <v-col cols="12" md="3">
                         <v-select label="Ativo" :items="ativos" item-value="id" item-text="text" clearable
                             hide-details v-model="veiculoPesquisa.VEICULO_ATIVO"></v-select>
                     </v-col>
@@ -74,13 +74,8 @@
                                 <v-chip x-small v-else color="red" dark>Não</v-chip>
                             </td>
                             <td>
-                                <v-btn v-show="veiculo.VEICULO_ATIVO === 1" icon @click="selecionar(veiculo)"
-                                    title="mdi-pencil">
-                                    <v-icon>mdi-delete</v-icon>
-                                </v-btn>
-                                <v-btn v-show="veiculo.VEICULO_ATIVO === 1" icon @click="deletar(veiculo)"
-                                    title="Inativar">
-                                    <v-icon>mdi-delete</v-icon>
+                                <v-btn icon @click="selecionar(veiculo)" title="Editar">
+                                    <v-icon>mdi-pencil</v-icon>
                                 </v-btn>
                             </td>
                         </tr>
@@ -118,7 +113,6 @@
 
 <script>
 import { mapGetters } from "vuex";
-import Swal from "sweetalert2";
 import TratarErroAjax from "../assets/TratarErroAjax";
 import MdNovoVeiculo from "./MdNovoVeiculo";
 
@@ -197,35 +191,6 @@ export default {
         selecionar(veiculo) {
             this.$store.dispatch('MdNovoVeiculoModule/setVeiculo', veiculo);
             this.$store.dispatch('MdNovoVeiculoModule/setShowModal', true);
-        },
-
-        deletar(veiculo) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Alerta',
-                text: `Deseja inativar o veículo ${veiculo.VEICULO_IDENTIFICACAO}?`,
-                showDenyButton: true,
-                showCancelButton: false,
-                confirmButtonText: 'Confirmar',
-                denyButtonText: 'Cancelar'
-            }).then(result => {
-                if (result.isConfirmed) {
-                    let params = { id: veiculo.VEICULO_ID };
-
-                    axios.delete(`${this.baseUrl}/veiculo/deletar`, { params })
-                        .then(() => {
-                            Swal.fire('Sucesso', 'Veículo inativado com sucesso', 'success');
-                            this.search();
-                        })
-                        .catch(e => {
-                            console.error('ERRO: ', e);
-                            this.$store.dispatch('TratarErroAjaxModule/tratarErro', {
-                                id: this.msgId,
-                                response: e.response
-                            });
-                        });
-                }
-            });
         }
     }
 }
