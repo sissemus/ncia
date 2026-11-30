@@ -104,7 +104,8 @@ class AtendimentoEquipeService
         return $chamados
             ->map(function ($chamado) use ($primeirosDaFilaPorVeiculo) {
                 $viagemId = $chamado->viagemAtual ? $chamado->viagemAtual->CHAMADO_VIAGEM_ID : null;
-                $etapas = $chamado->etapasAtendimento->where('CHAMADO_VIAGEM_ID', $viagemId);
+                $etapas = $chamado->etapasAtendimento->where('CHAMADO_VIAGEM_ID', $viagemId)
+                    ->where('CHAMADO_EQUIPE_ID', $chamado->CHAMADO_EQUIPE_ID);
                 $ultima = $etapas->last();
                 $proxima = EtapaAtendimentoEnum::proxima(
                     $ultima ? (int) $ultima->ATENDIMENTO_ETAPA_ID : null,
@@ -136,9 +137,9 @@ class AtendimentoEquipeService
             });
     }
 
-    public function avancar($chamadoId, $etapaEsperadaId)
+    public function avancar($chamadoId, $etapaEsperadaId, $vinculoEsperadoId = null)
     {
-        return DB::transaction(function () use ($chamadoId, $etapaEsperadaId) {
+        return DB::transaction(function () use ($chamadoId, $etapaEsperadaId, $vinculoEsperadoId) {
             $chamado = Chamado::lockForUpdate()->findOrFail($chamadoId);
             $situacao = $this->situacaoAtual($chamado->CHAMADO_ID, true);
             abort_unless($situacao && in_array((int) $situacao->TG_SITUACAO_ID, [
@@ -152,6 +153,8 @@ class AtendimentoEquipeService
                 ->lockForUpdate()
                 ->first();
             abort_unless($vinculo, 422, 'O chamado não possui equipe ativa vinculada.');
+            abort_if($vinculoEsperadoId !== null && (int) $vinculo->CHAMADO_EQUIPE_ID !== (int) $vinculoEsperadoId,
+                422, 'O vínculo do chamado foi alterado. Recarregue a fila antes de continuar.');
             abort_unless($this->acessoEquipe->usuarioPodeOperarEquipe($vinculo->EQUIPE_ID), 403);
 
             $equipe = Equipe::lockForUpdate()->findOrFail($vinculo->EQUIPE_ID);
@@ -159,6 +162,7 @@ class AtendimentoEquipeService
             $viagemId = $chamado->viagemAtual()->value('CHAMADO_VIAGEM_ID');
             $ultimaEtapa = ChamadoAtendimentoEtapa::where('CHAMADO_ID', $chamado->CHAMADO_ID)
                 ->where('CHAMADO_VIAGEM_ID', $viagemId)
+                ->where('CHAMADO_EQUIPE_ID', $vinculo->CHAMADO_EQUIPE_ID)
                 ->orderByDesc('ATENDIMENTO_ETAPA_ID')
                 ->lockForUpdate()
                 ->first();
@@ -222,8 +226,7 @@ class AtendimentoEquipeService
                 SituacaoChamadoEnum::EM_ATENDIMENTO,
             ], true), 422, 'O chamado não está disponível para cancelamento pela equipe assistencial.');
 
-            abort_if(ChamadoAtendimentoEtapa::where('CHAMADO_ID', $chamado->CHAMADO_ID)
-                ->where('CHAMADO_VIAGEM_ID', $chamado->viagemAtual()->value('CHAMADO_VIAGEM_ID'))
+            abort_if($chamado->etapasDoVinculoAtual()
                 ->where('ATENDIMENTO_ETAPA_ID', EtapaAtendimentoEnum::liberacao(
                     TipoChamadoService::retornoImediato($chamado->TG_CHAMADO_ID)
                 ))

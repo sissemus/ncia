@@ -82,11 +82,13 @@ class AtendimentoEquipeController extends Controller
         $request->validate([
             'CHAMADO_ID' => 'required|integer|exists:CHAMADO,CHAMADO_ID',
             'ETAPA_ESPERADA_ID' => 'required|integer|between:1,9',
+            'CHAMADO_EQUIPE_ID' => 'sometimes|required|integer',
         ]);
 
         $resultado = $this->atendimento->avancar(
             (int) $request->CHAMADO_ID,
-            (int) $request->ETAPA_ESPERADA_ID
+            (int) $request->ETAPA_ESPERADA_ID,
+            $request->input('CHAMADO_EQUIPE_ID')
         );
 
         return response()->json([

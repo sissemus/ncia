@@ -31,6 +31,6 @@
         </template>
     </app>
 </div>
-<script src="{{ asset('js/app.js') }}?v={{ config('vsp') }}" defer></script>
+<script src="{{ asset('js/app.js') }}?v={{ config('vsp') }}-{{ filemtime(public_path('js/app.js')) }}" defer></script>
 </body>
 </html>

@@ -265,6 +265,7 @@ Route::middleware(['auth', 'web', 'CompartilharVariaveis', 'alteracao.senha'])->
             Route::get("veiculos-disponiveis", [ChamadoAnalisarController::class, "veiculosDisponiveis"]);
             Route::post("recepcionar", [ChamadoAnalisarController::class, "recepcionar"]);
             Route::post("encaminhar", [ChamadoAnalisarController::class, "encaminhar"]);
+            Route::post("alterar-vinculo", [ChamadoAnalisarController::class, "alterarVinculo"]);
             Route::post("alterar-tipo", [ChamadoAnalisarController::class, "alterarTipo"]);
             Route::post("cancelar", [ChamadoAnalisarController::class, "cancelar"]);
             Route::post("cancelar-atendimento", [ChamadoAnalisarController::class, "cancelarAtendimento"]);

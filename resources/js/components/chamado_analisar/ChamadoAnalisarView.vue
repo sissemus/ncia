@@ -132,6 +132,8 @@
                     :disabled="processando" @click="abrirConcluir">Concluir Atendimento</v-btn>
                 <v-btn v-if="podeCancelarAtendimento && (chamadoEmFila || chamadoEmAtendimento)" color="error" dark tile
                     :disabled="processando" @click="abrirCancelarAtendimento">Cancelar Atendimento</v-btn>
+                <v-btn v-if="podeAlterarVinculo" color="primary" tile class="ml-2"
+                    :disabled="processando" @click="abrirAlterarVinculo">Alterar veículo e equipe</v-btn>
                 <v-alert v-if="chamadoEmAnalise && !veiculos.length" class="mt-3" type="warning" outlined>Não há veículo/equipe disponível para encaminhamento.</v-alert>
             </v-card-text>
 
@@ -151,15 +153,21 @@
                 </v-toolbar>
                 <tratar-erro-ajax :id="msgId"></tratar-erro-ajax>
                 <v-card-text class="mt-5">
-                    <fieldset v-if="acao === 'encaminhar'" class="custom-fieldset">
+                    <fieldset v-if="acao === 'encaminhar' || acao === 'alterar-vinculo'" class="custom-fieldset">
                         <legend class="custom-legend">VEÍCULO E EQUIPE</legend>
-                        <v-select label="Veículo / equipe*" :items="veiculos" :item-text="descricaoVeiculoEquipe" item-value="equipe.EQUIPE_ID" return-object v-model="equipeSelecionada" outlined dense />
+                        <p v-if="acao === 'alterar-vinculo'">Vínculo atual: {{ veiculoVinculado && veiculoVinculado.VEICULO_IDENTIFICACAO }} — {{ descricaoEquipe(equipeVinculada) }}</p>
+                        <v-select label="Veículo / equipe*" :items="opcoesVeiculos" :item-text="descricaoVeiculoEquipe" item-value="equipe.EQUIPE_ID" return-object v-model="equipeSelecionada" :loading="carregandoVeiculos" :disabled="processando || carregandoVeiculos" outlined dense />
                         <p class="caption mb-0">Os horários orientam a ordem da lista. Selecione a equipe que efetivamente assumiu o plantão.</p>
+                        <template v-if="acao === 'alterar-vinculo'">
+                            <v-alert v-if="!carregandoVeiculos && !opcoesVeiculos.length" type="warning" outlined class="mt-3">Não há outro veículo/equipe disponível para transferência.</v-alert>
+                            <v-textarea label="Motivo da transferência*" v-model="observacao" :disabled="processando" maxlength="2000" counter="2000" outlined rows="4" class="mt-3" />
+                            <p class="caption">O chamado ficará Em Fila, aguardando recebimento pela nova equipe.</p>
+                        </template>
                     </fieldset>
                     <v-alert v-if="acao === 'concluir'" type="info" outlined>
                         Confirme a conclusão do atendimento após a liberação da ambulância.
                     </v-alert>
-                    <fieldset v-if="acao !== 'encaminhar' && acao !== 'concluir'" class="custom-fieldset">
+                    <fieldset v-if="acao !== 'encaminhar' && acao !== 'concluir' && acao !== 'alterar-vinculo'" class="custom-fieldset">
                         <legend class="custom-legend">MOTIVAÇÃO DO CANCELAMENTO</legend>
                         <v-select label="Motivo*" :items="motivosCancelamento" item-text="DESCRICAO" item-value="COLUNA_ID" v-model="motivo" outlined dense />
                         <v-textarea label="Motivação*" v-model="observacao" outlined rows="4" />
@@ -181,6 +189,7 @@ import UtilsMixins from "../../mixins/UtilsMixins";
 import moment from 'moment';
 import TratarErroAjax from '../assets/TratarErroAjax';
 import Swal from 'sweetalert2';
+import { vinculoDaViagemAtual, etapasDoVinculoAtual, podeTransferirChamado } from '../../models/ChamadoVinculo';
 import { getPrioridadeColor as obterCorPrioridade } from '../../enums/PrioridadePacienteEnum';
 import SituacaoChamadoEnum, {
     getSituacaoChamadoAlertType,
@@ -205,7 +214,7 @@ export default {
     data: () => ({
         msgId: 'msgChamadoAnalisar', veiculos: [], equipeSelecionada: null,
         dialog: false, fullScreen: false, acao: null, motivo: null, observacao: '', encaminhadoAgora: false,
-        tipoRegulacao: null, processando: false
+        tipoRegulacao: null, processando: false, carregandoVeiculos: false, vinculoOrigemId: null, acaoInicialTratada: false
     }),
     created() {
         this.$store.dispatch('DominioModule/setAtualizacaoClinicaDominios', {
@@ -252,10 +261,7 @@ export default {
             return this.chamado && (this.chamado.etapasAtendimento || this.chamado.etapas_atendimento) || [];
         },
         ambulanciaLiberada() {
-            const viagemId = this.chamado && this.chamado.viagemAtual && this.chamado.viagemAtual.CHAMADO_VIAGEM_ID;
-            return this.etapasAtendimento.some(etapa =>
-                Number(etapa.CHAMADO_VIAGEM_ID) === Number(viagemId)
-                && [5, 9].includes(Number(etapa.ATENDIMENTO_ETAPA_ID)));
+            return etapasDoVinculoAtual(this.chamado).some(etapa => [5, 9].includes(Number(etapa.ATENDIMENTO_ETAPA_ID)));
         },
         aguardandoEncerramento() {
             return this.chamadoEmAtendimento && this.ambulanciaLiberada;
@@ -277,8 +283,19 @@ export default {
         },
         peso() { return this.chamado && this.chamado.CHAMADO_PESO ? `${this.chamado.CHAMADO_PESO} kg` : '-'; },
         vinculoEquipe() {
-            const vinculos = this.chamado && (this.chamado.vinculosEquipe || this.chamado.vinculos_equipe) || [];
-            return vinculos.length ? vinculos[0] : null;
+            return vinculoDaViagemAtual(this.chamado);
+        },
+        podeAlterarVinculo() {
+            return podeTransferirChamado(this.chamado, this.podeCancelarAtendimento);
+        },
+        opcoesVeiculos() {
+            if (this.acao !== 'alterar-vinculo') return this.veiculos;
+            return this.veiculos.filter(item => this.veiculoVinculado
+                && Number(item.VEICULO_ID) !== Number(this.veiculoVinculado.VEICULO_ID))
+                .sort((a, b) => Number(a.ORDEM_PLANTAO) - Number(b.ORDEM_PLANTAO)
+                    || Number(a.QUANTIDADE_EM_FILA) - Number(b.QUANTIDADE_EM_FILA)
+                    || String(a.VEICULO_IDENTIFICACAO).localeCompare(String(b.VEICULO_IDENTIFICACAO), 'pt-BR')
+                    || Number(a.equipe.EQUIPE_ID) - Number(b.equipe.EQUIPE_ID));
         },
         equipeVinculada() { return this.vinculoEquipe && this.vinculoEquipe.equipe; },
         veiculoVinculado() { return this.equipeVinculada && this.equipeVinculada.veiculo; },
@@ -289,11 +306,15 @@ export default {
         },
         podeConfirmar() {
             if (this.processando) return false;
+            if (this.acao === 'alterar-vinculo') return !!this.podeAlterarVinculo && !this.carregandoVeiculos
+                && !!this.equipeSelecionada && this.opcoesVeiculos.includes(this.equipeSelecionada)
+                && !!String(this.observacao || '').trim();
             if (this.acao === 'concluir') return this.aguardandoEncerramento;
             if (this.acao === 'encaminhar') return !!this.equipeSelecionada;
             return !!this.motivo && !!String(this.observacao || '').trim();
         },
         tituloDialog() {
+            if (this.acao === 'alterar-vinculo') return 'Alterar veículo e equipe';
             if (this.acao === 'concluir') return 'Concluir Atendimento';
             if (this.acao === 'encaminhar') return 'Encaminhar para atendimento';
             return this.acao === 'cancelar-atendimento' ? 'Cancelar Atendimento' : 'Cancelar análise';
@@ -304,22 +325,46 @@ export default {
         buscar() {
             const id = new URLSearchParams(window.location.search).get('chamado');
             if (!id) return;
-            axios.get(`${this.baseUrl}/chamado_analisar/buscar/${id}`).then(response => {
-                this.$store.dispatch('AtualizacaoClinicaModule/setChamado', {
+            return axios.get(`${this.baseUrl}/chamado_analisar/buscar/${id}`).then(async response => {
+                await this.$store.dispatch('AtualizacaoClinicaModule/setChamado', {
                     chamado: response.data,
                     contexto: 'analise'
                 });
                 this.tipoRegulacao = this.chamado.TG_CHAMADO_ID;
                 if (this.chamadoEmAnalise) this.carregarVeiculos();
+                this.abrirAcaoInicial();
             }).catch(this.erro);
+        },
+        abrirAcaoInicial() {
+            if (this.acaoInicialTratada) return;
+            this.acaoInicialTratada = true;
+            if (new URLSearchParams(window.location.search).get('acao') !== 'alterar-vinculo') return;
+            if (this.podeAlterarVinculo) {
+                this.abrirAlterarVinculo();
+            } else {
+                Swal.fire('Transferência indisponível', 'O chamado não está mais disponível para transferência ou seu perfil não possui permissão. Confira a situação atual.', 'warning');
+            }
         },
         alterarTipo() {
             if (!this.chamado || !this.tipoRegulacao) return;
             this.executar('alterar-tipo', { TG_CHAMADO_ID: this.tipoRegulacao });
         },
         carregarVeiculos() {
-            axios.get(`${this.baseUrl}/chamado_analisar/veiculos-disponiveis`)
-                .then(response => { this.veiculos = response.data; }).catch(this.erro);
+            this.carregandoVeiculos = true;
+            this.veiculos = [];
+            return axios.get(`${this.baseUrl}/chamado_analisar/veiculos-disponiveis`)
+                .then(response => { this.veiculos = response.data; }).catch(this.erro)
+                .finally(() => { this.carregandoVeiculos = false; });
+        },
+        abrirAlterarVinculo() {
+            if (!this.podeAlterarVinculo) return;
+            this.acao = 'alterar-vinculo';
+            this.vinculoOrigemId = this.vinculoEquipe.CHAMADO_EQUIPE_ID;
+            this.equipeSelecionada = null;
+            this.observacao = '';
+            this.dialog = true;
+            this.fullScreen = false;
+            this.carregarVeiculos();
         },
         abrirEncaminhar() { this.carregarVeiculos(); this.acao = 'encaminhar'; this.equipeSelecionada = null; this.dialog = true; this.fullScreen = false; },
         abrirCancelar() { this.acao = 'cancelar'; this.motivo = null; this.observacao = ''; this.dialog = true; this.fullScreen = false; },
@@ -327,6 +372,14 @@ export default {
         abrirConcluir() { this.acao = 'concluir'; this.dialog = true; this.fullScreen = false; },
         confirmar() {
             if (!this.podeConfirmar) return;
+            if (this.acao === 'alterar-vinculo') {
+                this.executar('alterar-vinculo', {
+                    CHAMADO_EQUIPE_ID: this.vinculoOrigemId,
+                    EQUIPE_ID: this.equipeSelecionada.equipe.EQUIPE_ID,
+                    CHAMADO_SITUACAO_OBSERVACAO: this.observacao.trim()
+                });
+                return;
+            }
             if (this.acao === 'concluir') {
                 this.executar('concluir');
                 return;
@@ -368,6 +421,9 @@ export default {
                     }
                     if (acao === 'concluir') {
                         Swal.fire('Sucesso', 'Atendimento concluído com sucesso.', 'success');
+                    }
+                    if (acao === 'alterar-vinculo') {
+                        Swal.fire('Transferência realizada', 'O chamado está Em Fila, aguardando recebimento pela nova equipe.', 'success');
                     }
                     if (acao === 'cancelar-atendimento') {
                         Swal.fire('Sucesso', 'Atendimento cancelado com sucesso.', 'success');

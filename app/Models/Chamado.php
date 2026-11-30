@@ -173,6 +173,23 @@ class Chamado extends Model
             ->orderByDesc("CHAMADO_EQUIPE_ID");
     }
 
+    public function vinculoDaViagemAtual()
+    {
+        return $this->vinculosEquipe()
+            ->where('CHAMADO_VIAGEM_ID', $this->viagemAtual()->value('CHAMADO_VIAGEM_ID'))
+            ->first();
+    }
+
+    public function etapasDoVinculoAtual()
+    {
+        // Inclui o último vínculo inativo para permitir o encerramento após a liberação.
+        $vinculo = $this->vinculoDaViagemAtual();
+
+        return $this->etapasAtendimento()
+            ->where('CHAMADO_VIAGEM_ID', $this->viagemAtual()->value('CHAMADO_VIAGEM_ID'))
+            ->where('CHAMADO_EQUIPE_ID', $vinculo ? $vinculo->CHAMADO_EQUIPE_ID : 0);
+    }
+
     public static function pesquisarParaAnalise($requisicao, $unidadeIds = null, $equipeIds = null)
     {
         $query = self::with([
@@ -181,7 +198,8 @@ class Chamado extends Model
             'unidadeDestino',
             'situacaoAtual',
             'etapasAtendimento.usuario',
-            'viagemAtual'
+            'viagemAtual',
+            'vinculosEquipe.equipe.veiculo'
         ])
         ->join('CHAMADO_SITUACAO as cs', 'CHAMADO.CHAMADO_ID', '=', 'cs.CHAMADO_ID')
         ->whereNotExists(function ($subquery) {

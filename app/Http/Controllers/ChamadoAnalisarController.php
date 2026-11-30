@@ -249,6 +249,29 @@ class ChamadoAnalisarController extends Controller
         });
     }
 
+    public function alterarVinculo(Request $request)
+    {
+        $this->autorizarAnalise();
+        $request->merge([
+            'CHAMADO_SITUACAO_OBSERVACAO' => trim((string) $request->CHAMADO_SITUACAO_OBSERVACAO),
+        ]);
+        $request->validate([
+            'CHAMADO_ID' => 'required|integer',
+            'CHAMADO_EQUIPE_ID' => 'required|integer',
+            'EQUIPE_ID' => 'required|integer',
+            'CHAMADO_SITUACAO_OBSERVACAO' => 'required|string|max:2000',
+        ]);
+
+        $chamado = $this->fluxo->alterarVinculo(
+            $request->CHAMADO_ID,
+            $request->CHAMADO_EQUIPE_ID,
+            $request->EQUIPE_ID,
+            $request->CHAMADO_SITUACAO_OBSERVACAO
+        );
+
+        return response(['cod' => 1, 'retorno' => $this->carregarChamado($chamado->CHAMADO_ID)]);
+    }
+
     public function cancelar(Request $request)
     {
         $this->autorizarAnalise();

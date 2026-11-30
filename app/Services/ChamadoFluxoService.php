@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Chamado;
-use App\Models\ChamadoAtendimentoEtapa;
 use App\Models\ChamadoEquipe;
 use App\Models\ChamadoSituacao;
 use App\Models\Cancelamento;
@@ -59,6 +58,70 @@ class ChamadoFluxoService
         $this->registrarSituacao($chamado, SituacaoChamadoEnum::EM_FILA);
     }
 
+    public function alterarVinculo($chamadoId, $vinculoId, $equipeId, $motivo)
+    {
+        return DB::transaction(function () use ($chamadoId, $vinculoId, $equipeId, $motivo) {
+            $motivo = trim((string) $motivo);
+            abort_if($motivo === '' || mb_strlen($motivo) > 2000, 422, 'Informe o motivo da transferência (até 2000 caracteres).');
+            $chamado = Chamado::lockForUpdate()->findOrFail($chamadoId);
+            $this->validarSituacao($chamado, [SituacaoChamadoEnum::EM_FILA, SituacaoChamadoEnum::EM_ATENDIMENTO]);
+            $viagemId = $chamado->viagemAtual()->value('CHAMADO_VIAGEM_ID');
+            $vinculos = $chamado->vinculosEquipe()->where('CHAMADO_EQUIPE_ATIVO', 1)->lockForUpdate()->get();
+            $origem = $vinculos->first();
+            $atual = $chamado->vinculoDaViagemAtual();
+            abort_unless($vinculos->count() === 1 && $origem && $atual
+                && (int) $origem->CHAMADO_EQUIPE_ID === (int) $vinculoId
+                && (int) $atual->CHAMADO_EQUIPE_ID === (int) $vinculoId
+                && (int) $origem->CHAMADO_VIAGEM_ID === (int) $viagemId,
+                422, 'O vínculo do chamado foi alterado ou não está ativo. Atualize o chamado.');
+            abort_if($chamado->etapasDoVinculoAtual()->where('ATENDIMENTO_ETAPA_ID',
+                EtapaAtendimentoEnum::liberacao(TipoChamadoService::retornoImediato($chamado->TG_CHAMADO_ID)))
+                ->exists(), 422, 'A ambulância já foi liberada. Encerre o atendimento.');
+
+            // Ordem estável também nas transferências simultâneas entre os mesmos recursos.
+            $equipes = Equipe::whereIn('EQUIPE_ID', [$origem->EQUIPE_ID, $equipeId])
+                ->orderBy('EQUIPE_ID')->lockForUpdate()->get()->keyBy('EQUIPE_ID');
+            $equipeOrigem = $equipes->get($origem->EQUIPE_ID);
+            $equipeDestino = $equipes->get($equipeId);
+            abort_unless($equipeOrigem && $equipeDestino, 422, 'Equipe inválida. Atualize a lista.');
+            abort_if((int) $equipeOrigem->VEICULO_ID === (int) $equipeDestino->VEICULO_ID,
+                422, 'Selecione outro veículo e equipe.');
+
+            $elegivel = Equipe::where('EQUIPE_ID', $equipeId)->where('EQUIPE_ATIVO', 1)
+                ->whereHas('equipeProfissional', function ($query) {
+                    $query->where('EQUIPE_PROFISSIONAL_ATIVO', 1);
+                });
+            abort_unless(PlantaoEquipeService::filtrarEncaminhamento($elegivel)->exists(),
+                422, 'A equipe de destino não está disponível para encaminhamento. Atualize a lista.');
+            $veiculos = Veiculo::whereIn('VEICULO_ID', [$equipeOrigem->VEICULO_ID, $equipeDestino->VEICULO_ID])
+                ->orderBy('VEICULO_ID')->lockForUpdate()->get()->keyBy('VEICULO_ID');
+            $veiculoOrigem = $veiculos->get($equipeOrigem->VEICULO_ID);
+            $veiculoDestino = $veiculos->get($equipeDestino->VEICULO_ID);
+            abort_unless($veiculoOrigem && $veiculoDestino
+                && (int) $veiculoDestino->VEICULO_ATIVO === 1
+                && (int) $veiculoDestino->TG_SITUACAO_VEICULO_ID === 1
+                && $veiculoDestino->vinculoAtivo()->lockForUpdate()->first(),
+                422, 'O veículo de destino não está disponível ou não possui unidade vinculada.');
+
+            $origem->CHAMADO_EQUIPE_ATIVO = 0;
+            $origem->save();
+            ChamadoEquipe::create([
+                'CHAMADO_ID' => $chamado->CHAMADO_ID,
+                'CHAMADO_VIAGEM_ID' => $viagemId,
+                'EQUIPE_ID' => $equipeDestino->EQUIPE_ID,
+                'CHAMADO_EQUIPE_ATIVO' => 1,
+            ]);
+            $this->registrarSituacao($chamado, SituacaoChamadoEnum::EM_FILA,
+                'Vínculo alterado: veículo ' . $veiculoOrigem->VEICULO_IDENTIFICACAO
+                . ' (ID ' . $veiculoOrigem->VEICULO_ID . '), equipe Nº ' . $equipeOrigem->EQUIPE_ID
+                . ' para veículo ' . $veiculoDestino->VEICULO_IDENTIFICACAO
+                . ' (ID ' . $veiculoDestino->VEICULO_ID . '), equipe Nº ' . $equipeDestino->EQUIPE_ID
+                . '. Motivo: ' . $motivo);
+
+            return $chamado;
+        }, 3);
+    }
+
     public function cancelarAnalise(Chamado $chamado, $motivoId, $motivacao)
     {
         $this->validarSituacao($chamado, [SituacaoChamadoEnum::EM_ANALISE]);
@@ -75,8 +138,7 @@ class ChamadoFluxoService
         $vinculos = $this->bloquearRecursosAtivos($chamado, false);
         if ($vinculos->isEmpty()) {
             abort_unless(
-                ChamadoAtendimentoEtapa::where('CHAMADO_ID', $chamado->CHAMADO_ID)
-                    ->where('CHAMADO_VIAGEM_ID', $chamado->viagemAtual()->value('CHAMADO_VIAGEM_ID'))
+                $chamado->etapasDoVinculoAtual()
                     ->where('ATENDIMENTO_ETAPA_ID', EtapaAtendimentoEnum::liberacao(
                         TipoChamadoService::retornoImediato($chamado->TG_CHAMADO_ID)
                     ))
@@ -94,8 +156,7 @@ class ChamadoFluxoService
         $this->validarSituacao($chamado, [SituacaoChamadoEnum::EM_ATENDIMENTO]);
 
         abort_unless(
-            ChamadoAtendimentoEtapa::where('CHAMADO_ID', $chamado->CHAMADO_ID)
-                ->where('CHAMADO_VIAGEM_ID', $chamado->viagemAtual()->value('CHAMADO_VIAGEM_ID'))
+            $chamado->etapasDoVinculoAtual()
                 ->where('ATENDIMENTO_ETAPA_ID', EtapaAtendimentoEnum::liberacao(
                     TipoChamadoService::retornoImediato($chamado->TG_CHAMADO_ID)
                 ))

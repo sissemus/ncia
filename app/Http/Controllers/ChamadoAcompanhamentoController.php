@@ -39,6 +39,7 @@ class ChamadoAcompanhamentoController extends Controller
         $suportesHemodinamicos = TabelaGenerica::suporteHemodinamico();
         $motivosCancelamento = TabelaGenerica::motivoCancelamento();
         $podeEncerrar = false;
+        $podeAlterarVinculo = $this->podeVisualizarTodos($perfis);
         $somenteEmAtendimento = false;
         $unidades = \App\Models\Unidade::all();
 
@@ -52,6 +53,7 @@ class ChamadoAcompanhamentoController extends Controller
             'suportesHemodinamicos',
             'motivosCancelamento',
             'podeEncerrar',
+            'podeAlterarVinculo',
             'somenteEmAtendimento',
             'unidades'
         ));

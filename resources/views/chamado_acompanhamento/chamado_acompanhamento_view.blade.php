@@ -11,6 +11,7 @@
         :suportes-hemodinamicos='@json($suportesHemodinamicos)'
         :motivos-cancelamento='@json($motivosCancelamento)'
         :pode-encerrar='@json($podeEncerrar)'
+        :pode-alterar-vinculo='@json($podeAlterarVinculo)'
         :somente-em-atendimento='@json($somenteEmAtendimento)'
         :unidades='@json($unidades)'
     ></chamado-acompanhamento-view>

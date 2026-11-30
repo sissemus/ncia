@@ -99,6 +99,11 @@
                                     <v-btn icon color="primary" @click="verDetalhes(chamado.CHAMADO_ID)" title="Visualizar Detalhes">
                                         <v-icon>mdi-eye</v-icon>
                                     </v-btn>
+                                    <v-btn v-if="podeTransferir(chamado)" icon color="primary"
+                                        title="Alterar veículo e equipe" aria-label="Alterar veículo e equipe"
+                                        :href="`${baseUrl}/chamado_analisar?chamado=${chamado.CHAMADO_ID}&acao=alterar-vinculo`">
+                                        <v-icon>mdi-swap-horizontal</v-icon>
+                                    </v-btn>
                                     <v-btn
                                         v-if="podeImprimir(chamado)"
                                         icon
@@ -411,6 +416,7 @@
                                                 </div>
                                             </template>
                                             <template v-else-if="evento.tipo === 'etapa'">
+                                                <div class="caption mb-1">{{ descricaoVinculo(chamadoSelecionado, evento.item.CHAMADO_EQUIPE_ID) }}</div>
                                                 <div class="caption mb-1">
                                                     <v-icon x-small color="grey darken-2">mdi-account-check</v-icon>
                                                     <span class="font-weight-medium">Registrado por:</span>
@@ -508,6 +514,7 @@
 
 <script>
 import { mapGetters } from "vuex";
+import { etapasDoVinculoAtual, descricaoVinculo, podeTransferirChamado } from "../../models/ChamadoVinculo";
 import TratarErroAjax from "../assets/TratarErroAjax";
 import UtilsMixins from "../../mixins/UtilsMixins";
 import { getPrioridadeColor as obterCorPrioridade } from "../../enums/PrioridadePacienteEnum";
@@ -531,6 +538,7 @@ export default {
         suportesHemodinamicos: { type: Array, default: () => [] },
         motivosCancelamento: { type: Array, default: () => [] },
         podeEncerrar: { type: Boolean, default: false },
+        podeAlterarVinculo: { type: Boolean, default: false },
         somenteEmAtendimento: { type: Boolean, default: false },
         unidades: { type: Array, default: () => [] }
     },
@@ -895,9 +903,7 @@ export default {
         },
 
         etapaAtualDescricao(chamado) {
-            const todas = chamado && (chamado.etapasAtendimento || chamado.etapas_atendimento) || [];
-            const viagemId = chamado && chamado.viagemAtual && chamado.viagemAtual.CHAMADO_VIAGEM_ID;
-            const etapas = todas.filter(item => Number(item.CHAMADO_VIAGEM_ID) === Number(viagemId));
+            const etapas = etapasDoVinculoAtual(chamado);
             if (etapas.length) {
                 const ultima = [...etapas].sort((a, b) => Number(b.ATENDIMENTO_ETAPA_ID) - Number(a.ATENDIMENTO_ETAPA_ID))[0];
                 if ([5, 9].includes(Number(ultima.ATENDIMENTO_ETAPA_ID)) && Number(this.getSituacaoAtualId(chamado)) === SituacaoChamadoEnum.EM_ATENDIMENTO) {
@@ -907,6 +913,12 @@ export default {
             }
             return Number(this.getSituacaoAtualId(chamado)) === SituacaoChamadoEnum.EM_FILA ? "Aguardando recebimento" : "-";
         },
+
+        podeTransferir(chamado) {
+            return podeTransferirChamado(chamado, this.podeAlterarVinculo);
+        },
+
+        descricaoVinculo,
 
         baixarPdf(chamado) {
             if (!chamado || this.gerandoPdfId !== null) {

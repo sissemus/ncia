@@ -97,7 +97,7 @@
                         <v-card-title class="subtitle-2 blue-grey lighten-5">Histórico do atendimento</v-card-title>
                         <v-card-text class="pt-3">
                             <div v-for="etapa in chamadoDetalhado.etapasAtendimento || []" :key="etapa.CHAMADO_ATENDIMENTO_ETAPA_ID">
-                                {{ etapa.ATENDIMENTO_ETAPA_DESCRICAO }} — {{ formatarDataHora(etapa.ATENDIMENTO_ETAPA_DATA) }}
+                                {{ etapa.ATENDIMENTO_ETAPA_DESCRICAO }} — {{ formatarDataHora(etapa.ATENDIMENTO_ETAPA_DATA) }} — {{ descricaoVinculo(chamadoDetalhado, etapa.CHAMADO_EQUIPE_ID) }}
                             </div>
                             <div v-if="!chamadoDetalhado.etapasAtendimento || !chamadoDetalhado.etapasAtendimento.length">Nenhuma etapa registrada.</div>
                         </v-card-text>
@@ -113,6 +113,7 @@ import UtilsMixins from "../../mixins/UtilsMixins";
 import Swal from "sweetalert2";
 import TratarErroAjax from "../assets/TratarErroAjax";
 import ChamadoOperacional from "./ChamadoOperacional";
+import { descricaoVinculo } from "../../models/ChamadoVinculo";
 import SituacaoChamadoEnum from "../../enums/SituacaoChamadoEnum";
 import { mapGetters } from "vuex";
 
@@ -173,6 +174,7 @@ export default {
     },
     mounted() { this.carregar(); },
     methods: {
+        descricaoVinculo,
         formatarDataHora(valor) { return this.formatarDataHoraFortaleza(valor, true); },
         dado(item, campo) { return item && item[campo] ? item[campo] : "-"; },
         descricao(lista, id) {
@@ -237,6 +239,7 @@ export default {
                 axios.post(`${this.baseUrl}/atendimento_equipe/avancar`, {
                     CHAMADO_ID: chamado.CHAMADO_ID,
                     ETAPA_ESPERADA_ID: chamado.PROXIMA_ETAPA_ID,
+                    CHAMADO_EQUIPE_ID: chamado.CHAMADO_EQUIPE_ID,
                 })
                     .then(response => this.carregar().then(() => Swal.fire("Sucesso", response.data.msg, "success")))
                     .catch(this.erro)
