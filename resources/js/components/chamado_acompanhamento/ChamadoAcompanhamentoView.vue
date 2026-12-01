@@ -716,9 +716,13 @@ export default {
         },
 
         historicoOrdenado() {
+            // ordemTipo desempata eventos gravados no mesmo instante: ao "Receber", a situação
+            // EM ATENDIMENTO e a etapa RECEBIDO são criadas juntas e a situação deve vir primeiro.
             let eventos = this.situacoesOrdenadas.map(item => ({
                 tipo: "situacao",
                 chave: `situacao-${item.CHAMADO_SITUACAO_ID}`,
+                ordemTipo: 0,
+                id: Number(item.CHAMADO_SITUACAO_ID) || 0,
                 data: item.CHAMADO_SITUACAO_DATA,
                 item
             }));
@@ -729,6 +733,8 @@ export default {
             atualizacoes.forEach(item => eventos.push({
                 tipo: "atualizacao",
                 chave: `atualizacao-${item.ATUALIZACAO_CLINICA_ID}`,
+                ordemTipo: 2,
+                id: Number(item.ATUALIZACAO_CLINICA_ID) || 0,
                 data: item.ATUALIZACAO_CLINICA_DATA,
                 item
             }));
@@ -739,6 +745,8 @@ export default {
             etapas.forEach(item => eventos.push({
                 tipo: "etapa",
                 chave: `etapa-${item.CHAMADO_ATENDIMENTO_ETAPA_ID}`,
+                ordemTipo: 1,
+                id: Number(item.CHAMADO_ATENDIMENTO_ETAPA_ID) || 0,
                 data: item.ATENDIMENTO_ETAPA_DATA,
                 item
             }));
@@ -747,7 +755,8 @@ export default {
                 let dataA = new Date(a.data || 0).getTime();
                 let dataB = new Date(b.data || 0).getTime();
                 if (dataA !== dataB) return dataA - dataB;
-                return a.chave.localeCompare(b.chave);
+                if (a.ordemTipo !== b.ordemTipo) return a.ordemTipo - b.ordemTipo;
+                return a.id - b.id;
             });
         },
 
