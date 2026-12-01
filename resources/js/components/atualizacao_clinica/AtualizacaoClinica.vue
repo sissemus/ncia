@@ -21,7 +21,7 @@
                 <v-expansion-panels v-else accordion flat>
                     <v-expansion-panel v-for="item in atualizacoesOrdenadas" :key="item.ATUALIZACAO_CLINICA_ID">
                         <v-expansion-panel-header>
-                            <div class="w-100">
+                            <div class="w-100" style="min-width: 0; overflow: hidden;">
                                 <div class="d-flex align-center flex-wrap">
                                     <strong class="mr-3">Atualização Clínica Nº {{ item.ATUALIZACAO_CLINICA_ID }}</strong>
                                     <v-chip x-small :color="corPrioridade(item.TG_PRIORIDADE_ANTERIOR_ID)" dark class="mr-1"
@@ -59,7 +59,7 @@
                                 <v-col cols="6" md="3"><v-text-field label="Frequência cardíaca" readonly filled dense hide-details :value="item.ATUALIZACAO_CLINICA_FREQUENCIA_CARDIACA" /></v-col>
                                 <v-col cols="6" md="3"><v-text-field label="Saturação O2" readonly filled dense hide-details :value="item.ATUALIZACAO_CLINICA_SATURACAO_O2" /></v-col>
                                 <v-col cols="6" md="3"><v-text-field label="Escala Glasgow" readonly filled dense hide-details :value="item.ATUALIZACAO_CLINICA_ESCALA_GLASGOW || '-'" /></v-col>
-                                <v-col cols="12"><v-textarea label="Justificativa clínica" readonly filled dense rows="2" auto-grow hide-details :value="item.ATUALIZACAO_CLINICA_JUSTIFICATIVA_MEDICA" /></v-col>
+                                <v-col cols="12"><v-textarea label="Justificativa clínica" readonly filled dense rows="2" auto-grow hide-details style="word-break: break-word;" :value="item.ATUALIZACAO_CLINICA_JUSTIFICATIVA_MEDICA" /></v-col>
                             </v-row>
                         </v-expansion-panel-content>
                     </v-expansion-panel>
