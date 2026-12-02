@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Chamado;
+use App\Models\ChamadoAtendimentoEtapa;
 use App\Models\ChamadoEquipe;
 use App\Models\ChamadoSituacao;
 use App\Models\Cancelamento;
@@ -197,6 +198,125 @@ class ChamadoFluxoService
         );
     }
 
+    /** Etapas que um atendimento completo percorre, de "Recebido" até a liberação. */
+    public static function sequenciaEtapas($retornoImediato)
+    {
+        $etapas = [];
+        $etapa = EtapaAtendimentoEnum::proxima(null, $retornoImediato);
+        while ($etapa !== null) {
+            $etapas[] = $etapa;
+            if ($etapa === EtapaAtendimentoEnum::liberacao($retornoImediato)) {
+                break;
+            }
+            $etapa = EtapaAtendimentoEnum::proxima($etapa, $retornoImediato);
+        }
+
+        return $etapas;
+    }
+
+    /**
+     * Registro posterior: lança um atendimento já realizado (equipe e horários
+     * informados) para um chamado que ficou ABERTO além do prazo.
+     *
+     * @param array $etapas [ATENDIMENTO_ETAPA_ID => 'Y-m-d H:i']
+     */
+    public function registrarAtendimentoPosterior(Chamado $chamado, $equipeId, array $etapas, $justificativa)
+    {
+        $this->validarSituacao($chamado, [SituacaoChamadoEnum::ABERTO]);
+
+        $abertura = Carbon::parse($chamado->getRawOriginal('CHAMADO_DATA'));
+        $horas = self::PRAZO_CHAMADO_ABERTO_HORAS;
+        abort_if($abertura->gt(Carbon::now()->subHours($horas)), 422,
+            "O chamado ainda não completou {$horas} horas em aberto.");
+
+        $justificativa = trim((string) $justificativa);
+        abort_if(mb_strlen($justificativa) < 10 || mb_strlen($justificativa) > 1500, 422,
+            'Informe a justificativa do registro posterior (de 10 a 1500 caracteres).');
+
+        $retornoImediato = TipoChamadoService::retornoImediato($chamado->TG_CHAMADO_ID);
+        $sequencia = self::sequenciaEtapas($retornoImediato);
+        $datas = [];
+        $anterior = $abertura;
+        $agora = Carbon::now();
+        foreach ($sequencia as $etapaId) {
+            $valor = $etapas[$etapaId] ?? null;
+            $descricao = EtapaAtendimentoEnum::descricao($etapaId);
+            abort_unless($valor, 422, "Informe a data/hora da etapa \"{$descricao}\".");
+            try {
+                $data = Carbon::parse($valor)->startOfMinute();
+            } catch (\Exception $e) {
+                abort(422, "Data/hora inválida na etapa \"{$descricao}\".");
+            }
+            abort_if($data->gt($agora), 422, "A etapa \"{$descricao}\" não pode estar no futuro.");
+            abort_if($data->lt($abertura->copy()->startOfMinute()), 422,
+                "A etapa \"{$descricao}\" não pode ser anterior à abertura do chamado.");
+            abort_if($data->lt($anterior->copy()->startOfMinute()), 422,
+                "A etapa \"{$descricao}\" não pode ser anterior à etapa anterior.");
+            $datas[$etapaId] = $data;
+            $anterior = $data;
+        }
+        $inicio = $datas[$sequencia[0]];
+        $fim = $datas[end($sequencia)];
+
+        $equipe = Equipe::with('veiculo')->lockForUpdate()->find($equipeId);
+        abort_unless($equipe, 422, 'Equipe inválida. Atualize a lista.');
+        abort_unless($equipe->EQUIPE_DATA && $equipe->EQUIPE_DATA_FIM
+            && $inicio->between($equipe->EQUIPE_DATA, $equipe->EQUIPE_DATA_FIM), 422,
+            'A equipe selecionada não estava de plantão na data/hora de recebimento informada.');
+
+        $conflito = $this->atendimentoSobreposto($equipe->VEICULO_ID, $inicio, $fim);
+        abort_if($conflito, 422, "O veículo já possui atendimento no período informado (chamado Nº {$conflito}).");
+
+        $usuario = optional(Auth::user())->USUARIO_NOME ?? ('ID ' . Auth::id());
+        $observacao = 'REGISTRO POSTERIOR por ' . $usuario . ' em ' . $agora->format('d/m/Y H:i')
+            . ' - Veículo ' . optional($equipe->veiculo)->VEICULO_IDENTIFICACAO . ', equipe Nº ' . $equipe->EQUIPE_ID
+            . '. Justificativa: ' . $justificativa;
+
+        $viagemId = $chamado->viagemAtual()->value('CHAMADO_VIAGEM_ID');
+        $vinculo = ChamadoEquipe::create([
+            'CHAMADO_ID' => $chamado->CHAMADO_ID,
+            'CHAMADO_VIAGEM_ID' => $viagemId,
+            'EQUIPE_ID' => $equipe->EQUIPE_ID,
+            'CHAMADO_EQUIPE_ATIVO' => 0,
+        ]);
+
+        // Mesma data para análise/fila/atendimento: a ordem é garantida pelo ID.
+        $this->registrarSituacao($chamado, SituacaoChamadoEnum::EM_ANALISE, $observacao, $inicio);
+        $this->registrarSituacao($chamado, SituacaoChamadoEnum::EM_FILA, null, $inicio);
+        $this->registrarSituacao($chamado, SituacaoChamadoEnum::EM_ATENDIMENTO, null, $inicio);
+
+        foreach ($datas as $etapaId => $data) {
+            ChamadoAtendimentoEtapa::create([
+                'CHAMADO_ID' => $chamado->CHAMADO_ID,
+                'CHAMADO_VIAGEM_ID' => $viagemId,
+                'CHAMADO_EQUIPE_ID' => $vinculo->CHAMADO_EQUIPE_ID,
+                'ATENDIMENTO_ETAPA_ID' => $etapaId,
+                'ATENDIMENTO_ETAPA_DATA' => $data,
+                'USUARIO_ID' => Auth::id(),
+            ]);
+        }
+
+        $this->registrarSituacao($chamado, SituacaoChamadoEnum::CONCLUIDO,
+            'Deslocamento finalizado sem intercorrência (registro posterior).', $fim);
+    }
+
+    /** Retorna o Nº do chamado cujo atendimento do veículo cruza o período, ou null. */
+    private function atendimentoSobreposto($veiculoId, Carbon $inicio, Carbon $fim)
+    {
+        $liberacoes = [EtapaAtendimentoEnum::AMBULANCIA_LIBERADA, EtapaAtendimentoEnum::AMBULANCIA_LIBERADA_RETORNO];
+        $agora = Carbon::now()->format('Y-m-d H:i:s');
+
+        return DB::table('CHAMADO_ATENDIMENTO_ETAPA as cae')
+            ->join('CHAMADO_EQUIPE as ce', 'ce.CHAMADO_EQUIPE_ID', '=', 'cae.CHAMADO_EQUIPE_ID')
+            ->join('EQUIPE as eq', 'eq.EQUIPE_ID', '=', 'ce.EQUIPE_ID')
+            ->where('eq.VEICULO_ID', $veiculoId)
+            ->groupBy('ce.CHAMADO_EQUIPE_ID', 'ce.CHAMADO_ID')
+            ->havingRaw('MIN(cae.ATENDIMENTO_ETAPA_DATA) < ?', [$fim->format('Y-m-d H:i:s')])
+            ->havingRaw('COALESCE(MAX(CASE WHEN cae.ATENDIMENTO_ETAPA_ID IN (' . implode(',', $liberacoes)
+                . ') THEN cae.ATENDIMENTO_ETAPA_DATA END), ?) > ?', [$agora, $inicio->format('Y-m-d H:i:s')])
+            ->value('ce.CHAMADO_ID');
+    }
+
     public function validarSituacao(Chamado $chamado, array $situacoesPermitidas)
     {
         $situacaoAtual = ChamadoSituacao::where('CHAMADO_ID', $chamado->CHAMADO_ID)
@@ -236,12 +356,12 @@ class ChamadoFluxoService
         );
     }
 
-    private function registrarSituacao(Chamado $chamado, $situacao, $observacao = null)
+    private function registrarSituacao(Chamado $chamado, $situacao, $observacao = null, $data = null)
     {
         ChamadoSituacao::create([
             'CHAMADO_ID' => $chamado->CHAMADO_ID,
             'TG_SITUACAO_ID' => $situacao,
-            'CHAMADO_SITUACAO_DATA' => Carbon::now(),
+            'CHAMADO_SITUACAO_DATA' => $data ?? Carbon::now(),
             'CHAMADO_SITUACAO_OBSERVACAO' => $observacao,
             'USUARIO_ID' => Auth::id(),
         ]);

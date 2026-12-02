@@ -133,10 +133,15 @@
                             <td>{{ tempoEmAberto(chamado.CHAMADO_DATA) }}</td>
                             <td>
                                 <v-chip x-small dark color="orange darken-2">
-                                    ABERTO HÁ MAIS DE 24H
+                                    ABERTO HÁ MAIS DE 72H
                                 </v-chip>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center text-no-wrap">
+                                <v-btn icon color="primary" title="Registrar atendimento posterior"
+                                    :disabled="cancelandoId !== null"
+                                    @click="abrirRegistroPosterior(chamado)">
+                                    <v-icon>mdi-clipboard-clock-outline</v-icon>
+                                </v-btn>
                                 <v-btn icon color="error" title="Cancelar por prazo excedido"
                                     :loading="cancelandoId === chamado.CHAMADO_ID"
                                     :disabled="cancelandoId !== null"
@@ -153,6 +158,60 @@
                     @input="carregarExpirados"></v-pagination>
             </v-card-text>
         </v-card>
+
+        <v-dialog v-model="registro.aberto" max-width="720" persistent scrollable>
+            <v-card v-if="registro.chamado">
+                <v-toolbar flat dense color="primary" dark>
+                    <v-icon class="mr-2">mdi-clipboard-clock-outline</v-icon>
+                    <v-toolbar-title>
+                        Registrar atendimento posterior - Chamado Nº {{ registro.chamado.CHAMADO_ID }}
+                    </v-toolbar-title>
+                </v-toolbar>
+
+                <v-card-text class="pt-4">
+                    <tratar-erro-ajax :id="msgRegistroId"></tratar-erro-ajax>
+
+                    <v-alert type="info" dense outlined>
+                        Informe os horários reais do atendimento que não foi registrado no tempo devido.
+                        O chamado será concluído e o histórico indicará que foi um registro posterior.
+                        Aberto em {{ formatarDataHora(registro.chamado.CHAMADO_DATA) }}.
+                    </v-alert>
+
+                    <v-progress-linear v-if="registro.carregando" indeterminate class="mb-3"></v-progress-linear>
+
+                    <v-row dense>
+                        <v-col v-for="(etapa, indice) in registro.etapas" :key="etapa.ID" cols="12" sm="6">
+                            <v-text-field v-model="registro.datas[etapa.ID]" type="datetime-local"
+                                :label="`${indice + 1}. ${etapa.DESCRICAO}`" outlined dense
+                                :min="dataInput(registro.chamado.CHAMADO_DATA)" :max="agoraInput"
+                                @change="indice === 0 && carregarEquipesRegistro()"></v-text-field>
+                        </v-col>
+                    </v-row>
+
+                    <v-autocomplete v-model="registro.equipeId" :items="registro.equipes"
+                        item-text="DESCRICAO" item-value="EQUIPE_ID" outlined dense
+                        label="Veículo / equipe de plantão no recebimento"
+                        :disabled="!registro.datas[primeiraEtapaId]"
+                        :hint="registro.datas[primeiraEtapaId]
+                            ? 'Equipes cujo plantão cobria o horário de recebimento.'
+                            : 'Informe primeiro o horário de recebimento.'"
+                        persistent-hint
+                        no-data-text="Nenhuma equipe de plantão nesse horário."></v-autocomplete>
+
+                    <v-textarea v-model="registro.justificativa" class="mt-4" outlined dense rows="3"
+                        counter="1500" maxlength="1500"
+                        label="Justificativa do registro posterior"
+                        hint="Mínimo de 10 caracteres." persistent-hint></v-textarea>
+                </v-card-text>
+
+                <v-card-actions>
+                    <v-spacer></v-spacer>
+                    <v-btn text :disabled="registro.salvando" @click="registro.aberto = false">Fechar</v-btn>
+                    <v-btn color="primary" :loading="registro.salvando" :disabled="!registroValido"
+                        @click="salvarRegistroPosterior">Registrar e concluir</v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
     </div>
 </template>
 
@@ -192,6 +251,19 @@ export default {
             recepcionandoId: null,
             gerandoPdfId: null,
             cancelandoId: null,
+            msgRegistroId: "msgHomeRegistroPosterior",
+            agoraInput: "",
+            registro: {
+                aberto: false,
+                chamado: null,
+                etapas: [],
+                datas: {},
+                equipes: [],
+                equipeId: null,
+                justificativa: "",
+                carregando: false,
+                salvando: false,
+            },
         };
     },
     computed: {
@@ -222,6 +294,15 @@ export default {
         },
         podeCancelarPrazo() {
             return [1, 2, 3].some(id => this.perfilIds.includes(id));
+        },
+        primeiraEtapaId() {
+            return this.registro.etapas.length ? this.registro.etapas[0].ID : null;
+        },
+        registroValido() {
+            return this.registro.etapas.length
+                && this.registro.etapas.every(etapa => !!this.registro.datas[etapa.ID])
+                && !!this.registro.equipeId
+                && String(this.registro.justificativa || "").trim().length >= 10;
         },
         abasDisponiveis() {
             const abas = [];
@@ -396,6 +477,61 @@ export default {
                     this.cancelandoId = null;
                 });
             });
+        },
+        abrirRegistroPosterior(chamado) {
+            this.agoraInput = this.dataInput(new Date());
+            this.registro = {
+                aberto: true,
+                chamado,
+                etapas: [],
+                datas: {},
+                equipes: [],
+                equipeId: null,
+                justificativa: "",
+                carregando: false,
+                salvando: false,
+            };
+            this.carregarEquipesRegistro();
+        },
+        carregarEquipesRegistro() {
+            const chamado = this.registro.chamado;
+            if (!chamado) return;
+            const data = this.primeiraEtapaId ? this.registro.datas[this.primeiraEtapaId] : null;
+            this.registro.carregando = true;
+            axios.get(`${this.baseUrl}/home/chamados-expirados/equipes`, {
+                params: { CHAMADO_ID: chamado.CHAMADO_ID, DATA: data || undefined },
+            }).then(response => {
+                this.registro.etapas = response.data.etapas;
+                this.registro.equipes = response.data.equipes;
+                if (!this.registro.equipes.some(e => e.EQUIPE_ID === this.registro.equipeId)) {
+                    this.registro.equipeId = null;
+                }
+            }).catch(error => this.erro(error, this.msgRegistroId)).finally(() => {
+                this.registro.carregando = false;
+            });
+        },
+        salvarRegistroPosterior() {
+            if (!this.registroValido || this.registro.salvando) return;
+            this.registro.salvando = true;
+            axios.post(`${this.baseUrl}/home/chamados-expirados/registrar-atendimento`, {
+                CHAMADO_ID: this.registro.chamado.CHAMADO_ID,
+                EQUIPE_ID: this.registro.equipeId,
+                ETAPAS: this.registro.datas,
+                JUSTIFICATIVA: this.registro.justificativa,
+            }).then(response => {
+                this.registro.aberto = false;
+                return this.carregarExpirados().then(() => {
+                    Swal.fire("Sucesso", response.data.msg, "success");
+                });
+            }).catch(error => this.erro(error, this.msgRegistroId)).finally(() => {
+                this.registro.salvando = false;
+            });
+        },
+        dataInput(data) {
+            const d = data instanceof Date ? data : this.converterData(data);
+            if (!d) return "";
+            const p = n => String(n).padStart(2, "0");
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
         },
         criarPaginacao(dados) {
             return {

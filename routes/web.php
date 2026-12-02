@@ -77,6 +77,8 @@ Route::middleware(['auth', 'web', 'CompartilharVariaveis', 'alteracao.senha'])->
         Route::get('chamados-operacionais', [HomeController::class, 'chamadosOperacionais']);
         Route::get('chamados-expirados', [HomeController::class, 'chamadosExpirados']);
         Route::post('chamados-expirados/cancelar', [HomeController::class, 'cancelarChamadoExpirado']);
+        Route::get('chamados-expirados/equipes', [HomeController::class, 'equipesRegistroPosterior']);
+        Route::post('chamados-expirados/registrar-atendimento', [HomeController::class, 'registrarAtendimentoPosterior']);
     });
 
     Route::prefix('relatorio')->group(function () {

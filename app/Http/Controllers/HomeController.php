@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Usuario;
 use App\Models\Acesso;
 use App\Models\Chamado;
+use App\Models\Equipe;
+use App\MyLibs\EtapaAtendimentoEnum;
 use App\MyLibs\PerfilEnum;
 use App\MyLibs\SituacaoChamadoEnum;
 use App\Services\ChamadoFluxoService;
+use App\Services\TipoChamadoService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
@@ -130,6 +133,71 @@ class HomeController extends Controller
             return response([
                 'cod' => 1,
                 'msg' => 'Chamado cancelado por prazo excedido.',
+            ]);
+        });
+    }
+
+    /** Equipes cujo plantão cobria a data/hora informada (registro posterior). */
+    public function equipesRegistroPosterior(Request $request)
+    {
+        abort_unless($this->podeCancelarPorPrazo($this->perfisAtivos()), 403);
+        $request->validate([
+            'CHAMADO_ID' => 'required|integer',
+            'DATA' => 'nullable|date',
+        ]);
+
+        $chamado = Chamado::findOrFail($request->CHAMADO_ID);
+        $retornoImediato = TipoChamadoService::retornoImediato($chamado->TG_CHAMADO_ID);
+        $data = $request->DATA ? Carbon::parse($request->DATA)->format('Y-m-d H:i:s') : null;
+
+        $equipes = !$data ? collect() : Equipe::with(['veiculo', 'equipeProfissional.profissional'])
+            ->where('EQUIPE_DATA', '<=', $data)
+            ->where('EQUIPE_DATA_FIM', '>=', $data)
+            ->orderBy('EQUIPE_DATA')
+            ->get()
+            ->map(function ($equipe) {
+                $profissionais = $equipe->equipeProfissional
+                    ->map(function ($item) {
+                        return optional($item->profissional)->PROFISSIONAL_NOME;
+                    })->filter()->implode(', ');
+
+                return [
+                    'EQUIPE_ID' => $equipe->EQUIPE_ID,
+                    'DESCRICAO' => optional($equipe->veiculo)->VEICULO_IDENTIFICACAO
+                        . ' - ' . $equipe->EQUIPE_TURNO . ' ' . $equipe->EQUIPE_DATA->format('d/m/Y')
+                        . ' - Equipe Nº ' . $equipe->EQUIPE_ID
+                        . ($profissionais ? ' (' . $profissionais . ')' : ''),
+                ];
+            })
+            ->sortBy('DESCRICAO')->values();
+
+        $etapas = collect(ChamadoFluxoService::sequenciaEtapas($retornoImediato))
+            ->map(function ($etapa) {
+                return ['ID' => $etapa, 'DESCRICAO' => EtapaAtendimentoEnum::descricao($etapa)];
+            });
+
+        return response(['equipes' => $equipes, 'etapas' => $etapas]);
+    }
+
+    public function registrarAtendimentoPosterior(Request $request)
+    {
+        abort_unless($this->podeCancelarPorPrazo($this->perfisAtivos()), 403);
+        $request->validate([
+            'CHAMADO_ID' => 'required|integer',
+            'EQUIPE_ID' => 'required|integer',
+            'ETAPAS' => 'required|array',
+            'JUSTIFICATIVA' => 'required|string|min:10|max:1500',
+        ]);
+
+        return DB::transaction(function () use ($request) {
+            $chamado = Chamado::lockForUpdate()->findOrFail($request->CHAMADO_ID);
+            $this->fluxo->registrarAtendimentoPosterior(
+                $chamado, (int) $request->EQUIPE_ID, $request->ETAPAS, $request->JUSTIFICATIVA
+            );
+
+            return response([
+                'cod' => 1,
+                'msg' => 'Atendimento registrado posteriormente e chamado concluído.',
             ]);
         });
     }
