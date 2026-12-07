@@ -1,0 +1,71 @@
+/*
+ * NCIA - Ajustes de banco para as versões 1.0.15 e 1.0.16 (SQL Server)
+ *  - 1.0.15: o motivo de cancelamento por prazo excedido passa a ser de 24 horas.
+ *  - 1.0.16: nova situação de chamado "CANCELAMENTO SOLICITADO" (COLUNA_ID 7),
+ *            usada quando a equipe assistencial solicita o cancelamento.
+ * Executar no banco da aplicação ANTES de publicar a versão 1.0.16.
+ * Pode ser executado mais de uma vez: não duplica nem exclui registros.
+ */
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+BEGIN TRANSACTION;
+
+/* 1) Motivo de cancelamento por prazo excedido (TABELA_ID 24) */
+IF EXISTS (SELECT 1 FROM TABELA_GENERICA
+           WHERE TABELA_ID = 24 AND DESCRICAO = 'PRAZO DE 72 HORAS EXCEDIDO')
+   AND NOT EXISTS (SELECT 1 FROM TABELA_GENERICA
+                   WHERE TABELA_ID = 24 AND DESCRICAO = 'PRAZO DE 24 HORAS EXCEDIDO')
+BEGIN
+    UPDATE TABELA_GENERICA
+       SET DESCRICAO = 'PRAZO DE 24 HORAS EXCEDIDO'
+     WHERE TABELA_ID = 24
+       AND DESCRICAO = 'PRAZO DE 72 HORAS EXCEDIDO';
+    PRINT 'Motivo renomeado para PRAZO DE 24 HORAS EXCEDIDO.';
+END
+ELSE IF NOT EXISTS (SELECT 1 FROM TABELA_GENERICA
+                    WHERE TABELA_ID = 24 AND DESCRICAO = 'PRAZO DE 24 HORAS EXCEDIDO')
+BEGIN
+    INSERT INTO TABELA_GENERICA (TABELA_ID, COLUNA_ID, DESCRICAO, ATIVO)
+    SELECT 24, ISNULL(MAX(COLUNA_ID), 0) + 1, 'PRAZO DE 24 HORAS EXCEDIDO', 1
+      FROM TABELA_GENERICA
+     WHERE TABELA_ID = 24;
+    PRINT 'Motivo PRAZO DE 24 HORAS EXCEDIDO inserido.';
+END
+ELSE
+    PRINT 'Motivo PRAZO DE 24 HORAS EXCEDIDO já existe. Nada a fazer.';
+
+/* Garante que o motivo esteja ativo (o cancelamento por prazo exige ATIVO = 1). */
+UPDATE TABELA_GENERICA
+   SET ATIVO = 1
+ WHERE TABELA_ID = 24
+   AND DESCRICAO = 'PRAZO DE 24 HORAS EXCEDIDO'
+   AND ATIVO <> 1;
+
+/* 2) Situação do chamado "CANCELAMENTO SOLICITADO" (TABELA_ID 25, COLUNA_ID 7 fixo no código) */
+IF EXISTS (SELECT 1 FROM TABELA_GENERICA
+           WHERE TABELA_ID = 25 AND COLUNA_ID = 7
+             AND DESCRICAO <> 'CANCELAMENTO SOLICITADO')
+BEGIN
+    RAISERROR('TABELA_ID 25 / COLUNA_ID 7 já está em uso por outra situação. Verifique antes de publicar.', 16, 1);
+    ROLLBACK TRANSACTION;
+    RETURN;
+END
+
+IF NOT EXISTS (SELECT 1 FROM TABELA_GENERICA WHERE TABELA_ID = 25 AND COLUNA_ID = 7)
+BEGIN
+    INSERT INTO TABELA_GENERICA (TABELA_ID, COLUNA_ID, DESCRICAO, ATIVO)
+    VALUES (25, 7, 'CANCELAMENTO SOLICITADO', 1);
+    PRINT 'Situação CANCELAMENTO SOLICITADO inserida.';
+END
+ELSE
+    PRINT 'Situação CANCELAMENTO SOLICITADO já existe. Nada a fazer.';
+
+COMMIT TRANSACTION;
+
+/* 3) Conferência */
+SELECT TABELA_ID, COLUNA_ID, DESCRICAO, ATIVO
+  FROM TABELA_GENERICA
+ WHERE (TABELA_ID = 24 AND DESCRICAO LIKE 'PRAZO DE%')
+    OR (TABELA_ID = 25)
+ ORDER BY TABELA_ID, COLUNA_ID;
