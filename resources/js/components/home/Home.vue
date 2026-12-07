@@ -97,8 +97,8 @@
 
             <v-card-text>
                 <v-alert type="warning" dense outlined>
-                    Chamados que permanecem abertos por 72 horas ou mais devem ser avaliados e cancelados
-                    manualmente quando não houver continuidade do atendimento.
+                    Chamados abertos há mais de 24 horas. Registre o atendimento posteriormente, caso tenha
+                    sido realizado, ou cancele quando não houver continuidade do atendimento.
                 </v-alert>
 
                 <v-progress-linear v-if="carregandoExpirados" indeterminate color="orange darken-2"
@@ -133,7 +133,7 @@
                             <td>{{ tempoEmAberto(chamado.CHAMADO_DATA) }}</td>
                             <td>
                                 <v-chip x-small dark color="orange darken-2">
-                                    ABERTO HÁ MAIS DE 72H
+                                    ABERTO HÁ MAIS DE 24H
                                 </v-chip>
                             </td>
                             <td class="text-center text-no-wrap">
@@ -342,7 +342,7 @@ export default {
             if (this.abaAtiva === "analise") return "em análise";
             if (this.abaAtiva === "fila") return "em fila";
             if (this.abaAtiva === "atendimento") return "em atendimento";
-            return "aberto hoje";
+            return this.podeCancelarPrazo ? "aberto nas últimas 24 horas" : "aberto";
         },
         exibeAcaoFila() {
             return (this.abaAtiva === "abertos" && this.podeAnalisar)
@@ -459,7 +459,7 @@ export default {
             if (this.cancelandoId !== null) return;
             Swal.fire({
                 title: "Cancelar chamado por prazo excedido?",
-                text: `O chamado Nº ${chamado.CHAMADO_ID} será cancelado com o motivo “Prazo de 72 horas excedido”.`,
+                text: `O chamado Nº ${chamado.CHAMADO_ID} será cancelado com o motivo “Prazo de 24 horas excedido”.`,
                 icon: "warning",
                 showCancelButton: true,
                 confirmButtonText: "Sim, cancelar",

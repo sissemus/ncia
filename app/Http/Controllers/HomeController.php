@@ -57,9 +57,9 @@ class HomeController extends Controller
 
         $query = $this->consultaPorSituacao(SituacaoChamadoEnum::ABERTO);
 
-        // Sem corte na meia-noite. Quem tem a aba "Expirados" vê aqui os abertos
-        // dentro do prazo (os mais antigos aparecem em "Expirados"); a unidade,
-        // que não tem essa aba, vê todos os seus chamados abertos.
+        // Sem corte na meia-noite. Quem tem a lista "Chamados com prazo excedido" vê
+        // aqui só os abertos nas últimas 24h (os mais antigos vão para essa lista);
+        // a unidade, que não tem essa lista, vê todos os seus chamados abertos.
         if ($this->podeCancelarPorPrazo($perfisAtivos)) {
             $query->where('CHAMADO.CHAMADO_DATA', '>',
                 Carbon::now()->subHours(ChamadoFluxoService::PRAZO_CHAMADO_ABERTO_HORAS));

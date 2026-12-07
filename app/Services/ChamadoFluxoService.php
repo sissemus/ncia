@@ -19,10 +19,17 @@ use Illuminate\Support\Facades\DB;
 
 class ChamadoFluxoService
 {
-    /** Horas que um chamado pode ficar ABERTO antes de ir para "Expirados" e poder ser cancelado por prazo. */
-    public const PRAZO_CHAMADO_ABERTO_HORAS = 72;
+    /**
+     * Horas que um chamado fica na aba "Abertos". Passado esse prazo ele vai para
+     * "Chamados com prazo excedido" (sem limite de permanência), onde pode receber
+     * registro posterior ou ser cancelado por prazo.
+     */
+    public const PRAZO_CHAMADO_ABERTO_HORAS = 24;
 
-    private const MOTIVO_PRAZO_EXCEDIDO = 'PRAZO DE 72 HORAS EXCEDIDO';
+    private const MOTIVO_PRAZO_EXCEDIDO = 'PRAZO DE 24 HORAS EXCEDIDO';
+
+    /** Descrições aceitas para o motivo (a de 72h pode existir em bancos ainda não atualizados). */
+    private const MOTIVOS_PRAZO_EXCEDIDO = [self::MOTIVO_PRAZO_EXCEDIDO, 'PRAZO DE 72 HORAS EXCEDIDO'];
 
     public function recepcionar(Chamado $chamado)
     {
@@ -185,8 +192,9 @@ class ChamadoFluxoService
 
         $motivoId = DB::table('TABELA_GENERICA')
             ->where('TABELA_ID', RTG::MOTIVO_CANCELAMENTO)
-            ->where('DESCRICAO', self::MOTIVO_PRAZO_EXCEDIDO)
+            ->whereIn('DESCRICAO', self::MOTIVOS_PRAZO_EXCEDIDO)
             ->where('ATIVO', 1)
+            ->orderByRaw("CASE WHEN DESCRICAO = ? THEN 0 ELSE 1 END", [self::MOTIVO_PRAZO_EXCEDIDO])
             ->value('COLUNA_ID');
 
         abort_unless($motivoId, 422, 'Motivo de cancelamento por prazo excedido não cadastrado.');
