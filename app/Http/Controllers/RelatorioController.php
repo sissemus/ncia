@@ -34,6 +34,7 @@ class RelatorioController extends Controller
                 SituacaoChamadoEnum::EM_ATENDIMENTO,
                 SituacaoChamadoEnum::CONCLUIDO,
                 SituacaoChamadoEnum::CANCELADO,
+                SituacaoChamadoEnum::CANCELAMENTO_SOLICITADO,
             ], true),
             422,
             'O PDF está disponível a partir do encaminhamento para a equipe.'

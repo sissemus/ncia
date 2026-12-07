@@ -159,6 +159,76 @@ class ChamadoFluxoService
         $this->liberarRecursos($vinculos);
     }
 
+    /**
+     * Solicitação de cancelamento pela equipe assistencial: registra motivo e
+     * justificativa, libera a ambulância e deixa o chamado pendente de
+     * confirmação pela regulação (Regulador CIA / Administrador).
+     */
+    public function solicitarCancelamento(Chamado $chamado, $motivoId, $justificativa)
+    {
+        $situacao = $this->situacaoAtualBloqueada($chamado);
+        abort_unless($situacao && in_array((int) $situacao->TG_SITUACAO_ID, [
+            SituacaoChamadoEnum::EM_FILA,
+            SituacaoChamadoEnum::EM_ATENDIMENTO,
+        ], true), 422, 'O chamado não está disponível para solicitação de cancelamento.');
+
+        abort_if($chamado->etapasDoVinculoAtual()
+            ->where('ATENDIMENTO_ETAPA_ID', EtapaAtendimentoEnum::liberacao(
+                TipoChamadoService::retornoImediato($chamado->TG_CHAMADO_ID)
+            ))
+            ->exists(), 422, 'O cancelamento não pode ser solicitado após a liberação da ambulância.');
+
+        $justificativa = trim((string) $justificativa);
+        abort_if($justificativa === '', 422, 'A justificativa do cancelamento é obrigatória.');
+
+        $motivo = DB::table('TABELA_GENERICA')
+            ->where('TABELA_ID', RTG::MOTIVO_CANCELAMENTO)
+            ->where('COLUNA_ID', $motivoId)
+            ->where('COLUNA_ID', '>', 0)
+            ->where('ATIVO', 1)
+            ->whereNotIn('DESCRICAO', self::MOTIVOS_PRAZO_EXCEDIDO)
+            ->value('DESCRICAO');
+        abort_unless($motivo, 422, 'Motivo de cancelamento inválido.');
+
+        $vinculos = $this->bloquearRecursosAtivos($chamado);
+
+        Cancelamento::create([
+            'CHAMADO_ID' => $chamado->CHAMADO_ID,
+            'TG_CHAMADO_ID' => $motivoId,
+        ]);
+
+        $this->registrarSituacao(
+            $chamado,
+            SituacaoChamadoEnum::CANCELAMENTO_SOLICITADO,
+            'Motivo: ' . $motivo . ' - Justificativa: ' . $justificativa
+        );
+        $this->liberarRecursos($vinculos);
+    }
+
+    /** Confirmação, pela regulação, do cancelamento solicitado pela equipe assistencial. */
+    public function confirmarCancelamento(Chamado $chamado, $complemento)
+    {
+        $this->validarSituacao($chamado, [SituacaoChamadoEnum::CANCELAMENTO_SOLICITADO]);
+
+        $complemento = trim((string) $complemento);
+        abort_if($complemento === '', 422, 'Informe as informações complementares do cancelamento.');
+
+        $motivoId = Cancelamento::where('CHAMADO_ID', $chamado->CHAMADO_ID)
+            ->orderByDesc('CANCELAMENTO_ID')
+            ->value('TG_CHAMADO_ID');
+        $motivo = $motivoId ? DB::table('TABELA_GENERICA')
+            ->where('TABELA_ID', RTG::MOTIVO_CANCELAMENTO)
+            ->where('COLUNA_ID', $motivoId)
+            ->value('DESCRICAO') : null;
+
+        $this->registrarSituacao(
+            $chamado,
+            SituacaoChamadoEnum::CANCELADO,
+            ($motivo ? 'Motivo: ' . $motivo . ' - ' : '')
+                . 'Cancelamento confirmado pela regulação. Complemento: ' . $complemento
+        );
+    }
+
     public function concluirAtendimento(Chamado $chamado)
     {
         $this->validarSituacao($chamado, [SituacaoChamadoEnum::EM_ATENDIMENTO]);

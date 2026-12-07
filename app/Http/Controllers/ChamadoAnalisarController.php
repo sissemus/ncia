@@ -317,6 +317,23 @@ class ChamadoAnalisarController extends Controller
         });
     }
 
+    public function confirmarCancelamento(Request $request)
+    {
+        $this->autorizarAtendimento();
+        $request->merge(['COMPLEMENTO' => trim((string) $request->COMPLEMENTO)]);
+        $request->validate([
+            'CHAMADO_ID' => 'required|integer',
+            'COMPLEMENTO' => 'required|string|max:2000',
+        ]);
+
+        return DB::transaction(function () use ($request) {
+            $chamado = Chamado::lockForUpdate()->findOrFail($request->CHAMADO_ID);
+            $this->fluxo->confirmarCancelamento($chamado, $request->COMPLEMENTO);
+
+            return response(['cod' => 1, 'retorno' => $this->carregarChamado($chamado->CHAMADO_ID)]);
+        });
+    }
+
     public function concluir(Request $request)
     {
         $this->autorizarAtendimento();

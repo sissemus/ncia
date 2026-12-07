@@ -44,6 +44,34 @@
             </v-card-text>
         </v-card>
 
+        <v-dialog v-model="solicitacao.aberto" max-width="640" persistent>
+            <v-card v-if="solicitacao.chamado">
+                <v-toolbar color="error" dark flat dense>
+                    <v-toolbar-title>Solicitar cancelamento — Chamado Nº {{ solicitacao.chamado.CHAMADO_ID }}</v-toolbar-title>
+                    <v-spacer></v-spacer>
+                    <v-btn icon :disabled="processandoId !== null" @click="fecharSolicitacao"><v-icon>mdi-close</v-icon></v-btn>
+                </v-toolbar>
+                <tratar-erro-ajax :id="msgSolicitacaoId"></tratar-erro-ajax>
+                <v-card-text class="pt-4">
+                    <v-alert type="info" dense outlined>
+                        A ambulância será liberada para novos chamados. O cancelamento ficará pendente até a
+                        confirmação do Regulador CIA.
+                    </v-alert>
+                    <v-select label="Motivo*" :items="motivosCancelamento" item-text="DESCRICAO" item-value="COLUNA_ID"
+                        v-model="solicitacao.motivo" outlined dense :disabled="processandoId !== null"></v-select>
+                    <v-textarea label="Justificativa*" v-model="solicitacao.justificativa" outlined rows="4"
+                        maxlength="2000" counter="2000" :disabled="processandoId !== null"></v-textarea>
+                </v-card-text>
+                <v-divider></v-divider>
+                <v-card-actions>
+                    <v-spacer></v-spacer>
+                    <v-btn color="error" dark tile :loading="processandoId === solicitacao.chamado.CHAMADO_ID"
+                        :disabled="!podeEnviarSolicitacao" @click="enviarSolicitacao">Solicitar cancelamento</v-btn>
+                    <v-btn color="primary" outlined tile :disabled="processandoId !== null" @click="fecharSolicitacao">Voltar</v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
+
         <v-dialog v-model="dialogDetalhes" max-width="1050" scrollable>
             <v-card v-if="chamadoDetalhado">
                 <v-toolbar color="primary" dark flat dense>
@@ -129,6 +157,7 @@ export default {
         tiposPrecaucao: { type: Array, default: () => [] },
         suportesO2: { type: Array, default: () => [] },
         suportesHemodinamicos: { type: Array, default: () => [] },
+        motivosCancelamento: { type: Array, default: () => [] },
     },
     data() {
         return {
@@ -140,10 +169,16 @@ export default {
             processandoId: null,
             dialogDetalhes: false,
             chamadoDetalhado: null,
+            msgSolicitacaoId: "msgSolicitacaoCancelamento",
+            solicitacao: { aberto: false, chamado: null, motivo: null, justificativa: "" },
         };
     },
     computed: {
         ...mapGetters({ baseUrl: "getBaseUrl" }),
+        podeEnviarSolicitacao() {
+            return this.processandoId === null && !!this.solicitacao.motivo
+                && !!String(this.solicitacao.justificativa || "").trim();
+        },
         listaTiposChamado() {
             return (this.tiposChamado && this.tiposChamado.length)
                 ? this.tiposChamado
@@ -248,33 +283,32 @@ export default {
         },
         confirmarCancelamento(chamado) {
             if (this.processandoId !== null) return;
-            Swal.fire({
-                title: "Cancelar atendimento",
-                text: `Informe o motivo do cancelamento do chamado Nº ${chamado.CHAMADO_ID}.`,
-                input: "textarea",
-                inputLabel: "Motivo do cancelamento",
-                inputPlaceholder: "Descreva o motivo...",
-                inputAttributes: { maxlength: 2000 },
-                icon: "warning",
-                showCancelButton: true,
-                confirmButtonText: "Cancelar atendimento",
-                cancelButtonText: "Voltar",
-                confirmButtonColor: "#d32f2f",
-                inputValidator: valor => {
-                    if (!String(valor || "").trim()) return "Informe o motivo do cancelamento.";
-                    return null;
-                },
-            }).then(resultado => {
-                if (!resultado.isConfirmed) return;
-                this.processandoId = chamado.CHAMADO_ID;
-                axios.post(`${this.baseUrl}/atendimento_equipe/cancelar`, {
-                    CHAMADO_ID: chamado.CHAMADO_ID,
-                    MOTIVO: String(resultado.value || "").trim(),
+            this.solicitacao = { aberto: true, chamado, motivo: null, justificativa: "" };
+        },
+        fecharSolicitacao() {
+            if (this.processandoId !== null) return;
+            this.solicitacao.aberto = false;
+        },
+        enviarSolicitacao() {
+            if (!this.podeEnviarSolicitacao) return;
+            const chamado = this.solicitacao.chamado;
+            this.processandoId = chamado.CHAMADO_ID;
+            axios.post(`${this.baseUrl}/atendimento_equipe/cancelar`, {
+                CHAMADO_ID: chamado.CHAMADO_ID,
+                MOTIVO_CANCELAMENTO_ID: this.solicitacao.motivo,
+                JUSTIFICATIVA: String(this.solicitacao.justificativa || "").trim(),
+            })
+                .then(response => {
+                    this.solicitacao.aberto = false;
+                    return this.carregar().then(() => Swal.fire("Sucesso", response.data.msg, "success"));
                 })
-                    .then(response => this.carregar().then(() => Swal.fire("Sucesso", response.data.msg, "success")))
-                    .catch(this.erro)
-                    .finally(() => { this.processandoId = null; });
-            });
+                .catch(error => {
+                    this.$store.dispatch("TratarErroAjaxModule/tratarErro", {
+                        id: this.msgSolicitacaoId,
+                        response: error && error.response,
+                    }, { root: true });
+                })
+                .finally(() => { this.processandoId = null; });
         },
         erro(error) {
             this.$store.dispatch("TratarErroAjaxModule/tratarErro", {

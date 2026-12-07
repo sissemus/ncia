@@ -36,6 +36,11 @@
                 <v-alert v-if="aguardandoEncerramento" type="success" outlined class="mb-4">
                     <strong>Ambulância liberada — aguardando encerramento.</strong>
                 </v-alert>
+                <v-alert v-if="cancelamentoSolicitado" type="warning" outlined class="mb-4">
+                    <strong>Cancelamento solicitado pela equipe assistencial — aguardando confirmação.</strong>
+                    A ambulância já foi liberada.
+                    <div v-if="observacaoSituacaoAtual" class="mt-1">{{ observacaoSituacaoAtual }}</div>
+                </v-alert>
 
 
                 <v-card v-if="chamadoEmAnalise" outlined class="mb-4">
@@ -130,6 +135,8 @@
                 <v-btn v-if="chamadoEmAnalise" color="error" dark tile class="ml-2" @click="abrirCancelar">Cancelar análise</v-btn>
                 <v-btn v-if="podeCancelarAtendimento && aguardandoEncerramento" color="success" dark tile class="mr-2"
                     :disabled="processando" @click="abrirConcluir">Concluir Atendimento</v-btn>
+                <v-btn v-if="podeCancelarAtendimento && cancelamentoSolicitado" color="error" dark tile class="mr-2"
+                    :disabled="processando" @click="abrirConfirmarCancelamento">Confirmar cancelamento</v-btn>
                 <v-btn v-if="podeCancelarAtendimento && (chamadoEmFila || chamadoEmAtendimento)" color="error" dark tile
                     :disabled="processando" @click="abrirCancelarAtendimento">Cancelar Atendimento</v-btn>
                 <v-btn v-if="podeAlterarVinculo" color="primary" tile class="ml-2"
@@ -167,7 +174,16 @@
                     <v-alert v-if="acao === 'concluir'" type="info" outlined>
                         Confirme a conclusão do atendimento após a liberação da ambulância.
                     </v-alert>
-                    <fieldset v-if="acao !== 'encaminhar' && acao !== 'concluir' && acao !== 'alterar-vinculo'" class="custom-fieldset">
+                    <template v-if="acao === 'confirmar-cancelamento'">
+                        <v-alert type="info" outlined dense>
+                            O cancelamento usará o motivo informado pela equipe assistencial.
+                            <div v-if="observacaoSituacaoAtual" class="mt-1">{{ observacaoSituacaoAtual }}</div>
+                        </v-alert>
+                        <v-textarea label="Informações complementares*" v-model="observacao" outlined rows="4"
+                            maxlength="2000" counter="2000"
+                            hint="Registre as informações posteriores à solicitação e eventuais ressalvas." persistent-hint />
+                    </template>
+                    <fieldset v-if="acao !== 'encaminhar' && acao !== 'concluir' && acao !== 'alterar-vinculo' && acao !== 'confirmar-cancelamento'" class="custom-fieldset">
                         <legend class="custom-legend">MOTIVAÇÃO DO CANCELAMENTO</legend>
                         <v-select label="Motivo*" :items="motivosCancelamento" item-text="DESCRICAO" item-value="COLUNA_ID" v-model="motivo" outlined dense />
                         <v-textarea label="Motivação*" v-model="observacao" outlined rows="4" />
@@ -255,6 +271,11 @@ export default {
         chamadoEmAnalise() { return this.statusId === SituacaoChamadoEnum.EM_ANALISE; },
         chamadoEmFila() { return this.statusId === SituacaoChamadoEnum.EM_FILA; },
         chamadoEmAtendimento() { return this.statusId === SituacaoChamadoEnum.EM_ATENDIMENTO; },
+        cancelamentoSolicitado() { return this.statusId === SituacaoChamadoEnum.CANCELAMENTO_SOLICITADO; },
+        observacaoSituacaoAtual() {
+            const situacao = this.chamado && (this.chamado.situacaoAtual || this.chamado.situacao_atual);
+            return situacao && situacao.CHAMADO_SITUACAO_OBSERVACAO || '';
+        },
         tipoSituacao() { return getSituacaoChamadoAlertType(this.statusId); },
         corSituacao() { return getSituacaoChamadoColor(this.statusId); },
         etapasAtendimento() {
@@ -310,12 +331,14 @@ export default {
                 && !!this.equipeSelecionada && this.opcoesVeiculos.includes(this.equipeSelecionada)
                 && !!String(this.observacao || '').trim();
             if (this.acao === 'concluir') return this.aguardandoEncerramento;
+            if (this.acao === 'confirmar-cancelamento') return this.cancelamentoSolicitado && !!String(this.observacao || '').trim();
             if (this.acao === 'encaminhar') return !!this.equipeSelecionada;
             return !!this.motivo && !!String(this.observacao || '').trim();
         },
         tituloDialog() {
             if (this.acao === 'alterar-vinculo') return 'Alterar veículo e equipe';
             if (this.acao === 'concluir') return 'Concluir Atendimento';
+            if (this.acao === 'confirmar-cancelamento') return 'Confirmar cancelamento';
             if (this.acao === 'encaminhar') return 'Encaminhar para atendimento';
             return this.acao === 'cancelar-atendimento' ? 'Cancelar Atendimento' : 'Cancelar análise';
         }
@@ -370,6 +393,7 @@ export default {
         abrirCancelar() { this.acao = 'cancelar'; this.motivo = null; this.observacao = ''; this.dialog = true; this.fullScreen = false; },
         abrirCancelarAtendimento() { this.acao = 'cancelar-atendimento'; this.motivo = null; this.observacao = ''; this.dialog = true; this.fullScreen = false; },
         abrirConcluir() { this.acao = 'concluir'; this.dialog = true; this.fullScreen = false; },
+        abrirConfirmarCancelamento() { this.acao = 'confirmar-cancelamento'; this.observacao = ''; this.dialog = true; this.fullScreen = false; },
         confirmar() {
             if (!this.podeConfirmar) return;
             if (this.acao === 'alterar-vinculo') {
@@ -382,6 +406,10 @@ export default {
             }
             if (this.acao === 'concluir') {
                 this.executar('concluir');
+                return;
+            }
+            if (this.acao === 'confirmar-cancelamento') {
+                this.executar('confirmar-cancelamento', { COMPLEMENTO: this.observacao.trim() });
                 return;
             }
             if (this.acao === 'encaminhar') {
@@ -424,6 +452,9 @@ export default {
                     }
                     if (acao === 'alterar-vinculo') {
                         Swal.fire('Transferência realizada', 'O chamado está Em Fila, aguardando recebimento pela nova equipe.', 'success');
+                    }
+                    if (acao === 'confirmar-cancelamento') {
+                        Swal.fire('Sucesso', 'Cancelamento confirmado.', 'success');
                     }
                     if (acao === 'cancelar-atendimento') {
                         Swal.fire('Sucesso', 'Atendimento cancelado com sucesso.', 'success');

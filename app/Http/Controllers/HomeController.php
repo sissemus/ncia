@@ -100,8 +100,14 @@ class HomeController extends Controller
 
         abort_unless($podeVisualizar, 403);
 
+        // A aba "Em atendimento" também mostra os cancelamentos solicitados pela
+        // equipe, que aguardam a confirmação da regulação.
+        $situacoes = $situacao === SituacaoChamadoEnum::EM_ATENDIMENTO
+            ? [SituacaoChamadoEnum::EM_ATENDIMENTO, SituacaoChamadoEnum::CANCELAMENTO_SOLICITADO]
+            : [$situacao];
+
         return response(
-            $this->consultaPorSituacao($situacao)->paginate($request->get('per_page', 15))
+            $this->consultaPorSituacao($situacoes)->paginate($request->get('per_page', 15))
         );
     }
 
@@ -206,7 +212,7 @@ class HomeController extends Controller
     {
         return Chamado::with(['paciente', 'unidadeSolicitante', 'unidadeDestino', 'procedimentos', 'situacaoAtual'])
             ->join('CHAMADO_SITUACAO as cs', 'CHAMADO.CHAMADO_ID', '=', 'cs.CHAMADO_ID')
-            ->where('cs.TG_SITUACAO_ID', $situacao)
+            ->whereIn('cs.TG_SITUACAO_ID', (array) $situacao)
             ->whereNotExists(function ($sub) {
                 $sub->select(DB::raw(1))->from('CHAMADO_SITUACAO as cs2')
                     ->whereColumn('cs2.CHAMADO_ID', 'cs.CHAMADO_ID')

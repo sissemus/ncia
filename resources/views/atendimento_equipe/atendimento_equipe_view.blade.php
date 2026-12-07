@@ -8,5 +8,6 @@
         :tipos-precaucao='@json($tiposPrecaucao)'
         :suportes-o2='@json($suportesO2)'
         :suportes-hemodinamicos='@json($suportesHemodinamicos)'
+        :motivos-cancelamento='@json($motivosCancelamento)'
     ></atendimento-equipe-view>
 @endsection

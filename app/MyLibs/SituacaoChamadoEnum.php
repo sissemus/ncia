@@ -10,6 +10,7 @@ class SituacaoChamadoEnum
     const CONCLUIDO = 4;
     const CANCELADO = 5;
     const EM_FILA = 6;
+    const CANCELAMENTO_SOLICITADO = 7;
 
     public static function values()
     {
@@ -20,6 +21,7 @@ class SituacaoChamadoEnum
             self::CONCLUIDO,
             self::CANCELADO,
             self::EM_FILA,
+            self::CANCELAMENTO_SOLICITADO,
         ];
     }
 }

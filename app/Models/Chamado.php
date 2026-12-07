@@ -259,6 +259,7 @@ class Chamado extends Model
                 SituacaoChamadoEnum::EM_ANALISE,
                 SituacaoChamadoEnum::EM_FILA,
                 SituacaoChamadoEnum::EM_ATENDIMENTO,
+                SituacaoChamadoEnum::CANCELAMENTO_SOLICITADO,
             ]);
         }
 

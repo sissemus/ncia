@@ -35,6 +35,11 @@ class AtendimentoEquipeController extends Controller
             'tiposPrecaucao' => TabelaGenerica::tipoPrecaucao(),
             'suportesO2' => TabelaGenerica::suporteO2(),
             'suportesHemodinamicos' => TabelaGenerica::suporteHemodinamico(),
+            // O motivo de prazo excedido é exclusivo da regulação.
+            'motivosCancelamento' => collect(TabelaGenerica::motivoCancelamento())
+                ->reject(function ($motivo) {
+                    return strpos((string) $motivo->DESCRICAO, 'PRAZO DE') === 0;
+                })->values(),
         ]);
     }
 
@@ -101,17 +106,22 @@ class AtendimentoEquipeController extends Controller
     public function cancelar(Request $request)
     {
         $this->autorizarAtendimentoEquipe();
-        $request->merge(['MOTIVO' => trim((string) $request->MOTIVO)]);
+        $request->merge(['JUSTIFICATIVA' => trim((string) $request->JUSTIFICATIVA)]);
         $request->validate([
             'CHAMADO_ID' => 'required|integer|exists:CHAMADO,CHAMADO_ID',
-            'MOTIVO' => 'required|string|max:2000',
+            'MOTIVO_CANCELAMENTO_ID' => 'required|integer',
+            'JUSTIFICATIVA' => 'required|string|max:2000',
         ]);
 
-        $this->atendimento->cancelar((int) $request->CHAMADO_ID, $request->MOTIVO);
+        $this->atendimento->solicitarCancelamento(
+            (int) $request->CHAMADO_ID,
+            (int) $request->MOTIVO_CANCELAMENTO_ID,
+            $request->JUSTIFICATIVA
+        );
 
         return response()->json([
             'cod' => 1,
-            'msg' => 'Atendimento cancelado com sucesso.',
+            'msg' => 'Cancelamento solicitado. A ambulância foi liberada e a regulação fará a confirmação.',
         ]);
     }
 

@@ -908,6 +908,7 @@ export default {
                 SituacaoChamadoEnum.EM_ATENDIMENTO,
                 SituacaoChamadoEnum.CONCLUIDO,
                 SituacaoChamadoEnum.CANCELADO,
+                SituacaoChamadoEnum.CANCELAMENTO_SOLICITADO,
             ].includes(Number(this.getSituacaoAtualId(chamado)));
         },
 
@@ -1024,6 +1025,7 @@ export default {
                 case SituacaoChamadoEnum.EM_ATENDIMENTO: return "Atendimento iniciado por";
                 case SituacaoChamadoEnum.CONCLUIDO: return "Concluído por";
                 case SituacaoChamadoEnum.CANCELADO: return "Cancelado por";
+                case SituacaoChamadoEnum.CANCELAMENTO_SOLICITADO: return "Cancelamento solicitado por";
                 default: return "Registrado por";
             }
         },
@@ -1040,6 +1042,8 @@ export default {
                     return "Equipe assistencial do veículo iniciou os procedimentos para o deslocamento do(s) paciente(s).";
                 case SituacaoChamadoEnum.CONCLUIDO:
                     return "Deslocamento finalizado sem intercorrência.";
+                case SituacaoChamadoEnum.CANCELAMENTO_SOLICITADO:
+                    return "Equipe assistencial solicitou o cancelamento e liberou a ambulância; aguardando confirmação do Regulador CIA.";
                 case SituacaoChamadoEnum.CANCELADO:
                     return "Chamado não aprovado na análise do Regulador Cia ou que teve alguma intercorrência que impossibilitou a conclusão satisfatória do chamado.";
                 default:

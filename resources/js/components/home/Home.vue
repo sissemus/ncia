@@ -58,6 +58,11 @@
                                 <v-chip x-small dark :color="corPrioridade(chamado.TG_PRIORIDADE_ID)">
                                     {{ descricao(prioridades, chamado.TG_PRIORIDADE_ID) }}
                                 </v-chip>
+                                <v-chip v-if="Number(chamado.TG_SITUACAO_ID) === situacaoCancelamentoSolicitado"
+                                    x-small dark color="deep-orange darken-2" class="ml-1"
+                                    title="Cancelamento solicitado pela equipe — aguardando confirmação">
+                                    CANCELAMENTO SOLICITADO
+                                </v-chip>
                             </td>
                             <td class="text-center" v-if="exibeAcaoFila">
                                 <v-btn icon color="primary" :title="tituloAcaoFila"
@@ -237,6 +242,7 @@ export default {
             msgId: "msgHomeChamados",
             msgExpiradosId: "msgHomeChamadosExpirados",
             abaAtiva: null,
+            situacaoCancelamentoSolicitado: SituacaoChamadoEnum.CANCELAMENTO_SOLICITADO,
             filas: { abertos: [], analise: [], fila: [], atendimento: [] },
             paginacoes: {
                 abertos: { current_page: 1, total: 0, last_page: 1 },

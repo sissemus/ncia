@@ -272,6 +272,7 @@ Route::middleware(['auth', 'web', 'CompartilharVariaveis', 'alteracao.senha'])->
             Route::post("cancelar", [ChamadoAnalisarController::class, "cancelar"]);
             Route::post("cancelar-atendimento", [ChamadoAnalisarController::class, "cancelarAtendimento"]);
             Route::post("concluir", [ChamadoAnalisarController::class, "concluir"]);
+            Route::post("confirmar-cancelamento", [ChamadoAnalisarController::class, "confirmarCancelamento"]);
         });
     });
     

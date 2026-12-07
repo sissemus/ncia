@@ -9,7 +9,6 @@ use App\Models\ChamadoSituacao;
 use App\Models\Equipe;
 use App\Models\Veiculo;
 use App\MyLibs\EtapaAtendimentoEnum;
-use App\MyLibs\RTG;
 use App\MyLibs\SituacaoChamadoEnum;
 use App\Services\TipoChamadoService;
 use Carbon\Carbon;
@@ -20,8 +19,6 @@ class AtendimentoEquipeService
 {
     private $acessoEquipe;
     private $fluxo;
-
-    private const MOTIVO_CANCELAMENTO_EQUIPE = 'CANCELAMENTO PELA EQUIPE ASSISTENCIAL';
 
     public function __construct(EquipeAssistencialService $acessoEquipe, ChamadoFluxoService $fluxo)
     {
@@ -216,21 +213,11 @@ class AtendimentoEquipeService
         });
     }
 
-    public function cancelar($chamadoId, $motivacao)
+    /** A equipe solicita o cancelamento; a confirmação fica com a regulação. */
+    public function solicitarCancelamento($chamadoId, $motivoId, $justificativa)
     {
-        return DB::transaction(function () use ($chamadoId, $motivacao) {
+        return DB::transaction(function () use ($chamadoId, $motivoId, $justificativa) {
             $chamado = Chamado::lockForUpdate()->findOrFail($chamadoId);
-            $situacao = $this->situacaoAtual($chamado->CHAMADO_ID, true);
-            abort_unless($situacao && in_array((int) $situacao->TG_SITUACAO_ID, [
-                SituacaoChamadoEnum::EM_FILA,
-                SituacaoChamadoEnum::EM_ATENDIMENTO,
-            ], true), 422, 'O chamado não está disponível para cancelamento pela equipe assistencial.');
-
-            abort_if($chamado->etapasDoVinculoAtual()
-                ->where('ATENDIMENTO_ETAPA_ID', EtapaAtendimentoEnum::liberacao(
-                    TipoChamadoService::retornoImediato($chamado->TG_CHAMADO_ID)
-                ))
-                ->exists(), 422, 'O atendimento não pode ser cancelado pela equipe após a liberação da ambulância.');
 
             $vinculo = ChamadoEquipe::where('CHAMADO_ID', $chamado->CHAMADO_ID)
                 ->where('CHAMADO_EQUIPE_ATIVO', 1)->orderByDesc('CHAMADO_EQUIPE_ID')
@@ -238,13 +225,7 @@ class AtendimentoEquipeService
             abort_unless($vinculo, 422, 'O chamado não possui equipe ativa vinculada.');
             abort_unless($this->acessoEquipe->usuarioPodeOperarEquipe($vinculo->EQUIPE_ID), 403);
 
-            $motivoId = DB::table('TABELA_GENERICA')
-                ->where('TABELA_ID', RTG::MOTIVO_CANCELAMENTO)
-                ->where('DESCRICAO', self::MOTIVO_CANCELAMENTO_EQUIPE)
-                ->where('ATIVO', 1)->value('COLUNA_ID');
-            abort_unless($motivoId, 422, 'Motivo de cancelamento da equipe assistencial não cadastrado. Execute o script SQL do subciclo.');
-
-            $this->fluxo->cancelarAtendimento($chamado, $motivoId, $motivacao);
+            $this->fluxo->solicitarCancelamento($chamado, $motivoId, $justificativa);
             return $chamado;
         });
     }
