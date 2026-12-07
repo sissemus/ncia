@@ -718,10 +718,13 @@ export default {
         historicoOrdenado() {
             // ordemTipo desempata eventos gravados no mesmo instante: ao "Receber", a situação
             // EM ATENDIMENTO e a etapa RECEBIDO são criadas juntas e a situação deve vir primeiro.
+            // Já as situações de encerramento (CONCLUÍDO/CANCELADO) vêm por último: no registro
+            // posterior a conclusão tem o mesmo horário da etapa "Ambulância liberada".
+            const situacoesFinais = [SituacaoChamadoEnum.CONCLUIDO, SituacaoChamadoEnum.CANCELADO];
             let eventos = this.situacoesOrdenadas.map(item => ({
                 tipo: "situacao",
                 chave: `situacao-${item.CHAMADO_SITUACAO_ID}`,
-                ordemTipo: 0,
+                ordemTipo: situacoesFinais.includes(Number(item.TG_SITUACAO_ID)) ? 3 : 0,
                 id: Number(item.CHAMADO_SITUACAO_ID) || 0,
                 data: item.CHAMADO_SITUACAO_DATA,
                 item
