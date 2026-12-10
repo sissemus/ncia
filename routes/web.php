@@ -22,7 +22,6 @@ use App\Http\Controllers\EquipeProfissionalController;
 
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\RelatorioController;
-
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -82,7 +81,11 @@ Route::middleware(['auth', 'web', 'CompartilharVariaveis', 'alteracao.senha'])->
     });
 
     Route::prefix('relatorio')->group(function () {
-        Route::get('chamado-em-atendimento/{id}', [RelatorioController::class, 'chamadoEmAtendimento']);
+        Route::get('relatorio-veiculo-qtd-atend', [RelatorioController::class, 'veiculoQtdAtend']);
+        Route::get('relatorio-resumos', [RelatorioController::class, 'RelatorioResumos']);
+        Route::post('relatorio_resumos_impressao', [RelatorioController::class, 'relatorioResumosImpressao']);
+        Route::post('relatorio_veiculo_qtd_atend_impressao', [RelatorioController::class, 'relatorioVeiculoQtdAtendImpressao']);
+        Route::post('relatorio_veiculo_qtd_atend_sc_impressao', [RelatorioController::class, 'relatorioVeiculoQtdAtendSCImpressao']);
     });
 
     Route::prefix('atualizacao_clinica')->group(function () {

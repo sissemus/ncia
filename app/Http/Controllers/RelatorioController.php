@@ -2,104 +2,158 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Chamado;
-use App\MyLibs\PerfilEnum;
-use App\MyLibs\SituacaoChamadoEnum;
-use App\Services\EquipeAssistencialService;
-use Carbon\Carbon;
-use Eltonwebnet\JasperRdr\JasperRdr;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
+use App\Models\Usuario;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Jaspersoft\Client\Client;
+use Jaspersoft\Exception\RESTRequestException;
+
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class RelatorioController extends Controller
 {
-    private $acessoEquipe;
+    protected $client = null;
+    protected $headers = [];
 
-    public function __construct(EquipeAssistencialService $acessoEquipe)
-    {
-        $this->middleware('auth');
-        $this->acessoEquipe = $acessoEquipe;
-    }
-
-    public function chamadoEmAtendimento($id)
-    {
-        abort_unless($this->podeEmitirChamadoEmAtendimento(), 403);
-
-        $chamado = Chamado::with('situacaoAtual')->findOrFail($id);
-        abort_unless(
-            $chamado->situacaoAtual && in_array((int) $chamado->situacaoAtual->TG_SITUACAO_ID, [
-                SituacaoChamadoEnum::EM_FILA,
-                SituacaoChamadoEnum::EM_ATENDIMENTO,
-                SituacaoChamadoEnum::CONCLUIDO,
-                SituacaoChamadoEnum::CANCELADO,
-                SituacaoChamadoEnum::CANCELAMENTO_SOLICITADO,
-            ], true),
-            422,
-            'O PDF está disponível a partir do encaminhamento para a equipe.'
+    public function __construct() {
+        $this->client = new Client(
+            'http://172.17.4.12:8080/jasperserver',
+            'jasperadmin',
+            'jasperadmin'
         );
-        abort_unless($chamado->vinculosEquipe()->exists(), 422, 'O chamado ainda não foi encaminhado para uma equipe.');
-
-        $perfis = $this->perfisAtivos();
-        $podeVisualizarTodos = $perfis->intersect([
-            PerfilEnum::DESENVOLVEDOR,
-            PerfilEnum::ADMINISTRADOR,
-            PerfilEnum::REGULADOR_CIA,
-        ])->isNotEmpty();
-        if (!$podeVisualizarTodos && $perfis->contains(PerfilEnum::EQUIPE_ASSISTENCIAL)) {
-            abort_unless($this->acessoEquipe->usuarioPodeConsultarChamado($chamado), 403);
-        }
-
-        Storage::disk('local')->makeDirectory('relatorios');
-
-        $template = resource_path('reports/builds/ChamadoEmAtendimento.jasper');
-        abort_unless(File::exists($template), 500, 'O formulário do relatório não foi compilado.');
-
-        $dados = Chamado::getDadosRelatorioChamadoEmAtendimento($id);
-        $parametros = [
-            'pBrasao' => public_path('img/brasao.png'),
-            'pGeradoEm' => Carbon::now()->format('d/m/Y H:i:s'),
+        $this->headers = [
+            'Content-Type' => 'application/pdf',
         ];
-        $resultado = JasperRdr::render(
-            json_encode($dados, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
-            $template,
-            $parametros,
-            'pdf'
-        );
+    }    
 
-        if ($resultado['hasError'] || !File::exists($resultado['report'])) {
-            File::delete($resultado['json']);
-            File::delete($resultado['report']);
-            abort(500, 'Não foi possível gerar o PDF do chamado.');
+    // public function veiculoQtdAtend(Request $request)
+    // {
+    //     $formato = $request->input('formato') === 'xlsx' ? 'xlsx' : 'pdf';
+        
+    //     return view('relatorio.relatorio_veiculo_qtd_atend_view')
+    //         ->with([
+    //             // 'menus' => Usuario::getUserMenu(),
+    //             'usuario' => Usuario::getById(auth()->id()),
+    //         ]);
+
+    // }
+
+    public function relatorioResumos(Request $request)
+    {
+        $formato = $request->input('formato') === 'xlsx' ? 'xlsx' : 'pdf';
+        
+        return view('relatorio.relatorio_resumos_view')
+            ->with([
+                // 'menus' => Usuario::getUserMenu(),
+                'usuario' => Usuario::getById(auth()->id()),
+            ]);
+
+    }
+    
+    public function relatorioResumosImpressao(Request $request)
+    {
+        $request->validate([
+            'dataInicial'      => 'required|date',
+            'dataFinal'        => 'required|date|after_or_equal:dataInicial',
+            'formatoRelatorio' => 'required|in:pdf,xlsx,docx,pptx',
+        ]);
+
+        $url     = '/reports/NCIA/' . $request->post('relatorioNome');
+
+        $formato = $request->post('formatoRelatorio');
+
+        $parametros = [
+            'pDataChamadoIni' => $request->post('dataInicial') . ' 00:00:00',
+            'pDataChamadoFim' => $request->post('dataFinal') . ' 23:59:59',
+        ];
+
+        try {
+            $report = $this->client
+            ->reportService()
+            ->runReport($url, $formato, null, null, $parametros);
+        } catch (RESTRequestException $e) {
+            Log::error('[Jasper] Falha no relatório', [
+                'status' => $e->statusCode, 'url' => $url, 'formato' => $formato,
+            ]);
+            return back()
+                ->withErrors(['formatoRelatorio' => "Não foi possível gerar o relatório (erro {$e->statusCode})."])
+                ->withInput();
         }
+
+        $arquivo = 'relatorios/' . Str::uuid() . ".{$formato}";
+        Storage::put($arquivo, $report);
 
         return response()
-            ->download($resultado['report'], 'Chamado_Atendimento_' . $id . '.pdf')
+            ->download(storage_path("app/{$arquivo}"), "Relatorio.{$formato}", $this->headers)
             ->deleteFileAfterSend(true);
     }
 
-    private function podeEmitirChamadoEmAtendimento()
-    {
-        $perfis = $this->perfisAtivos();
+    // public function relatorioVeiculoQtdAtendImpressao(Request $request)
+    // {
+    //     $request->validate([
+    //         'dataInicial'      => 'required|date',
+    //         'dataFinal'        => 'required|date|after_or_equal:dataInicial',
+    //         'formatoRelatorio' => 'required|in:pdf,xlsx,docx,pptx',
+    //     ]);
 
-        return $perfis->intersect([
-            PerfilEnum::DESENVOLVEDOR,
-            PerfilEnum::ADMINISTRADOR,
-            PerfilEnum::REGULADOR_CIA,
-            PerfilEnum::EQUIPE_ASSISTENCIAL,
-        ])->isNotEmpty();
-    }
+    //     $url     = '/reports/NCIA/' . $request->post('relatorioNome');
 
-    private function perfisAtivos()
-    {
-        return DB::table('USUARIO_PERFIL')
-            ->where('USUARIO_ID', Auth::id())
-            ->where('USUARIO_PERFIL_ATIVO', 1)
-            ->pluck('PERFIL_ID')
-            ->map(function ($perfil) {
-                return (int) $perfil;
-            });
+    //     $formato = $request->post('formatoRelatorio');
 
-    }
+    //     $parametros = [
+    //         'pDataChamadoIni' => $request->post('dataInicial') . ' 00:00:00',
+    //         'pDataChamadoFim' => $request->post('dataFinal') . ' 23:59:59',
+    //     ];
+
+    //     try {
+    //         $report = $this->client
+    //         ->reportService()
+    //         ->runReport($url, $formato, null, null, $parametros);
+    //     } catch (RESTRequestException $e) {
+    //         Log::error('[Jasper] Falha no relatório', [
+    //             'status' => $e->statusCode, 'url' => $url, 'formato' => $formato,
+    //         ]);
+    //         return back()
+    //             ->withErrors(['formatoRelatorio' => "Não foi possível gerar o relatório (erro {$e->statusCode})."])
+    //             ->withInput();
+    //     }
+
+    //     $arquivo = 'relatorios/' . Str::uuid() . ".{$formato}";
+    //     Storage::put($arquivo, $report);
+
+    //     return response()
+    //         ->download(storage_path("app/{$arquivo}"), "Relatorio.{$formato}", $this->headers)
+    //         ->deleteFileAfterSend(true);
+    // }
+
+    // public function relatorioVeiculoQtdAtendImpressao(Request $request) {
+    //     $urlRelatorio = $request->post("urlRelatorio");
+    //     $dataInicial = $request->post("dataInicial");
+    //     $dataFinal = $request->post("dataFinal");
+    //     $formatoRelatorio = $request->post("formatoRelatorio");
+    //     $eventoIds = $request->post("eventoIds");
+
+    //     $parametros = [
+    //         'pDataChamadoIni' => $dataInicial,
+    //         'pDataChamadoFim' => $dataFinal,
+    //     ];
+    //     $relatorio = [
+    //         'url' => $urlRelatorio,
+    //         'formatoSaida' => $formatoRelatorio,
+    //     ];
+
+    //     $report = $this->client
+    //         ->reportService()
+    //         ->runReport($relatorio["url"], $relatorio["formatoSaida"], NULL, NULL, $parametros);
+
+    //     $md5 = md5(now());
+    //     Storage::put("public/{$md5}.{$relatorio['formatoSaida']}", $report);
+    //     return response()
+    //         ->download(
+    //             storage_path("app/public/{$md5}.{$relatorio['formatoSaida']}"),
+    //             "RelatorioVeiculoQtdAtend.{$relatorio['formatoSaida']}",
+    //             $this->headers,
+    //         );
+    // }
 }
