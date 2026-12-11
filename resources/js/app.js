@@ -50,7 +50,10 @@ Vue.component('equipe-view', require('./components/equipe/EquipeView.vue').defau
 Vue.component('chamado-view', require('./components/chamado/ChamadoView.vue').default);
 Vue.component('equipe-view', require('./components/equipe/EquipeView.vue').default);
 Vue.component('relatorio-veiculo-qtd-atend', require('./components/relatorio/RelatorioVeiculoQtdAtend.vue').default);
-Vue.component('relatorio-resumos', require('./components/relatorio/RelatorioResumos.vue').default);
+// Vue.component('relatorio-resumos', require('./components/relatorio/RelatorioResumos.vue').default);
+Vue.component('relatorio-unidade-qtd-atendimentos', require('./components/relatorio/RelatorioNCiaUnidadeQtdAtendConcCanc.vue').default);
+Vue.component('relatorio-veiculo-qtd-atendimentos', require('./components/relatorio/RelatorioNCiaVeicQtdAtend.vue').default);
+Vue.component('relatorio-prioridade-qtd-atendimentos', require('./components/relatorio/RelatorioNCiaPrioridadeQtdAtend.vue').default);
 // Vue.component('equipe-profissional-view', require('./components/equipeProfissional/EquipeProfissionalView.vue').default);
 
 

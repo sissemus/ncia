@@ -39,13 +39,41 @@ class RelatorioController extends Controller
 
     // }
 
+    public function relatorioUnidadeQtdAtendimentos(Request $request)
+    {
+
+        return view('relatorio.relatorio_unidade_qtd_atendimentos')
+            ->with([
+                'usuario' => Usuario::getById(auth()->id()),
+            ]);
+
+    }
+
+    public function relatorioVeiculoQtdAtendimentos(Request $request)
+    {
+    
+        return view('relatorio.relatorio_veiculo_qtd_atendimentos')
+            ->with([
+                'usuario' => Usuario::getById(auth()->id()),
+            ]);
+
+    }
+
+    public function relatorioPrioridadeQtdAtendimentos(Request $request)
+    {
+    
+        return view('relatorio.relatorio_prioridade_qtd_atendimentos')
+            ->with([
+                'usuario' => Usuario::getById(auth()->id()),
+            ]);
+
+    }
+
     public function relatorioResumos(Request $request)
     {
-        $formato = $request->input('formato') === 'xlsx' ? 'xlsx' : 'pdf';
-        
+
         return view('relatorio.relatorio_resumos_view')
             ->with([
-                // 'menus' => Usuario::getUserMenu(),
                 'usuario' => Usuario::getById(auth()->id()),
             ]);
 
@@ -53,15 +81,16 @@ class RelatorioController extends Controller
     
     public function relatorioResumosImpressao(Request $request)
     {
+                
         $request->validate([
             'dataInicial'      => 'required|date',
             'dataFinal'        => 'required|date|after_or_equal:dataInicial',
             'formatoRelatorio' => 'required|in:pdf,xlsx,docx,pptx',
         ]);
-
-        $url     = '/reports/NCIA/' . $request->post('relatorioNome');
-
+            
         $formato = $request->post('formatoRelatorio');
+
+        $url = '/reports/NCIA/' . $request->post('relatorioNome') . ($formato == "xlsx" ? "SC" : "");
 
         $parametros = [
             'pDataChamadoIni' => $request->post('dataInicial') . ' 00:00:00',

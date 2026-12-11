@@ -30,7 +30,7 @@
                         ></v-text-field>
                     </v-col>
                 </v-row>
-                <v-row>
+                <!-- <v-row v-show="false">
                     <v-col cols="12" md="10">
                         <v-select
                             label="Relatórios"
@@ -44,8 +44,14 @@
                         >
                         </v-select>
                     </v-col>
-                </v-row>
+                </v-row> -->
                 <v-row>
+                    <v-radio-group v-model="formatoSaidaSelecionado" row dense hide-details>
+                        <v-radio label="PDF" value="pdf"></v-radio>
+                        <v-radio label="XLSX" value="xlsx"></v-radio>
+                    </v-radio-group>                        
+                </v-row>
+                <!-- <v-row>
                     <v-col cols="12" md="10">
                         <v-select
                             label="Formato de saída"
@@ -54,11 +60,21 @@
                             item-text="text"
                             v-model="formatoSaidaSelecionado"
                             name="formatoRelatorio"
-                            :error="errors.formatoRelatorio"
-                            :error-messages="errors.formatoRelatorio"
+                            :error="errors.relatorioNome"
+                            :error-messages="errors.relatorioNome"
                         >
                         </v-select>
                     </v-col>
+                </v-row> -->
+                <v-row v-show="true">
+                    <v-text-field
+                        label="Nome do Relatório"
+                        type="text"
+                        name="relatorioSaidaSelecionado"
+                        :error="errors.relatorioSaidaSelecionado"
+                        :error-messages="errors.relatorioSaidaSelecionado"
+                        v-model="relatorioSaidaSelecionado"
+                    ></v-text-field>
                 </v-row>
             </v-card-text>
             <v-divider></v-divider>
@@ -85,7 +101,7 @@ export default {
         },
     },
     mounted() {
-
+        console.log(this.errors);
     },
     data() {
         return {
@@ -99,14 +115,14 @@ export default {
             eventosSelecionados: [],
             dataDemanda: 0,
             relatorioSaidaSelecionado: '',
-            relatorios:[
-                {id: 'NCiaUnidadeQtdAtendConcCanc', text: 'Unidade - Quantidade Concluídos ou Cancelados'},
-                {id: 'NCiaUnidadeQtdAtendConcCancSC', text: 'Prioridade - Quantidade Atendida (sem cabeçalho)'},
-                {id: 'NCiaVeicQtdAtend', text: 'Veículos - Quantidade Atendida'},
-                {id: 'NCiaVeicQtdAtendSC', text: 'Veículos - Quantidade Atendida (sem cabeçalho)'},
-                {id: 'NCiaPrioridadeQtdAtend', text: 'Prioridade - Quantidade Atendida'},
-                {id: 'NCiaPrioridadeQtdAtendSC', text: 'Prioridade - Quantidade Atendida (sem cabeçalho)'},
-            ],
+            // relatorios:[
+            //     {id: 'NCiaUnidadeQtdAtendConcCanc', text: 'Unidade - Quantidade Concluídos ou Cancelados'},
+            //     {id: 'NCiaUnidadeQtdAtendConcCancSC', text: 'Prioridade - Quantidade Atendida (sem cabeçalho)'},
+            //     {id: 'NCiaVeicQtdAtend', text: 'Veículos - Quantidade Atendida'},
+            //     {id: 'NCiaVeicQtdAtendSC', text: 'Veículos - Quantidade Atendida (sem cabeçalho)'},
+            //     {id: 'NCiaPrioridadeQtdAtend', text: 'Prioridade - Quantidade Atendida'},
+            //     {id: 'NCiaPrioridadeQtdAtendSC', text: 'Prioridade - Quantidade Atendida (sem cabeçalho)'},
+            // ],
         }
     },
     computed: {
