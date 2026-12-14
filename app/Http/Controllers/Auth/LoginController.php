@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Usuario;
 use App\Providers\RouteServiceProvider;
+use App\Services\EquipeRegulacaoService;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -88,6 +89,7 @@ class LoginController extends Controller {
         }, 3);
 
         if ($motivo === null) {
+            $this->registrarPresencaRegulacao();
             return true;
         }
 
@@ -100,6 +102,21 @@ class LoginController extends Controller {
         ]);
 
         return false;
+    }
+
+    /**
+     * Presença do Regulador CIA: 1º login dentro do plantão da sua equipe de
+     * regulação. Uma falha aqui nunca impede o login.
+     */
+    private function registrarPresencaRegulacao(): void {
+        try {
+            app(EquipeRegulacaoService::class)->registrarPresenca(Auth::user());
+        } catch (\Throwable $e) {
+            Log::warning('presenca_regulacao_falhou', [
+                'usuario_id' => Auth::id(),
+                'erro' => $e->getMessage(),
+            ]);
+        }
     }
 
     protected function validateLogin(Request $request) {

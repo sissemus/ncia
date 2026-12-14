@@ -4,6 +4,8 @@ namespace App\Observers;
 
 use App\Models\Acesso;
 use App\Models\Aplicacao;
+use App\Models\EquipeRegulacao;
+use App\Models\EquipeRegulacaoUsuario;
 use App\Models\Perfil;
 use App\Models\Usuario;
 use App\Models\UsuarioPerfil;
@@ -24,6 +26,8 @@ class Auditables
         return [
             Acesso::class,
             Aplicacao::class,
+            EquipeRegulacao::class,
+            EquipeRegulacaoUsuario::class,
             Perfil::class,
             Usuario::class,
             UsuarioPerfil::class,

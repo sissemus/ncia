@@ -107,7 +107,7 @@ class EquipeController extends Controller
 
             $turno = $request->input('EQUIPE_TURNO');
 
-            [$dataInicio, $dataFim] = $this->periodoTurno($this->dataBaseTurno($turno), $turno);
+            [$dataInicio, $dataFim] = PlantaoEquipeService::periodo(PlantaoEquipeService::dataBase($turno), $turno);
 
             $this->validarDuplicidade($veiculo->VEICULO_ID, $dataInicio->toDateString(), $turno);
 
@@ -182,7 +182,7 @@ class EquipeController extends Controller
             // Editar uma equipe não muda o dia original do plantão; se o turno
             // mudar, recalcula apenas o horário de início/fim.
             $dia = $equipe->EQUIPE_DATA->copy()->startOfDay();
-            [$dataInicio, $dataFim] = $this->periodoTurno($dia, $dados['EQUIPE_TURNO']);
+            [$dataInicio, $dataFim] = PlantaoEquipeService::periodo($dia, $dados['EQUIPE_TURNO']);
             $this->validarDuplicidade($dados['VEICULO_ID'], $dia->toDateString(),
                 $dados['EQUIPE_TURNO'], $equipe->EQUIPE_ID);
 
@@ -247,40 +247,6 @@ class EquipeController extends Controller
                 'USUARIO_ID_CAD' => Auth::id(),
             ]);
         }
-    }
-
-    /**
-     * Dia-base do plantão ao cadastrar: SN cadastrado de madrugada (antes das
-     * 07h) é o SN que está em curso, iniciado às 19h de ONTEM (mesma regra de
-     * PlantaoEquipeService::vigente()). Nos demais casos, hoje.
-     */
-    private function dataBaseTurno($turno)
-    {
-        $vigente = PlantaoEquipeService::vigente();
-
-        if ($turno === 'SN' && $vigente['turno'] === 'SN') {
-            return Carbon::parse($vigente['data'])->startOfDay();
-        }
-
-        return Carbon::today();
-    }
-
-    /**
-     * Retorna [início, fim] do plantão do turno no dia informado (SD 07h, SN 19h, 12h de duração).
-     */
-    private function periodoTurno(Carbon $dia, $turno)
-    {
-        $horas = ['SD' => 7, 'SN' => 19];
-
-        if (!isset($horas[$turno])) {
-            throw ValidationException::withMessages([
-                'EQUIPE_TURNO' => "Turno inválido: {$turno}",
-            ]);
-        }
-
-        $inicio = $dia->copy()->setTime($horas[$turno], 0, 0);
-
-        return [$inicio, $inicio->copy()->addHours(12)];
     }
 
     /**

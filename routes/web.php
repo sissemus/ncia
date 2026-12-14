@@ -19,6 +19,7 @@ use App\Http\Controllers\UsuarioPerfilController;
 use App\Http\Controllers\UsuarioUnidadeController;
 use App\Http\Controllers\EquipeController;
 use App\Http\Controllers\EquipeProfissionalController;
+use App\Http\Controllers\EquipeRegulacaoController;
 
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\RelatorioController;
@@ -297,6 +298,18 @@ Route::middleware(['auth', 'web', 'CompartilharVariaveis', 'alteracao.senha'])->
         Route::post("desativarEquipesTodas", [EquipeController::class, "desativarEquipesTodas"]);
     });
     
+    Route::prefix("equipe_regulacao")->middleware('acesso.aplicacao:equipe_regulacao')->group(function () {
+        Route::get("/", [EquipeRegulacaoController::class, "view"]);
+        Route::get("view", [EquipeRegulacaoController::class, "view"]);
+        Route::get("search", [EquipeRegulacaoController::class, "search"]);
+        Route::get("buscar/{id}", [EquipeRegulacaoController::class, "buscar"])->where('id', '[0-9]+');
+        Route::get("usuarios-elegiveis", [EquipeRegulacaoController::class, "usuariosElegiveis"]);
+        Route::post("inserir", [EquipeRegulacaoController::class, "inserir"]);
+        Route::put("alterar", [EquipeRegulacaoController::class, "alterar"]);
+        Route::post("repetir", [EquipeRegulacaoController::class, "repetir"]);
+        Route::delete("deletar", [EquipeRegulacaoController::class, "deletar"]);
+    });
+
     Route::prefix("equipeProfissional")->group(function () {
         Route::get("/", [EquipeProfissionalController::class, "view"]);
         Route::get("view", [EquipeProfissionalController::class, "view"]);
