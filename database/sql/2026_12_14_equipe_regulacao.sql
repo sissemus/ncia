@@ -1,14 +1,15 @@
 /*
  * NCIA - Equipes de Regulação (SQL Server)
- *  - EQUIPE_REGULACAO: escala de Reguladores CIA por dia e turno (SD 07h-19h / SN 19h-07h).
- *  - EQUIPE_REGULACAO_USUARIO: integrantes (usuários com perfil Regulador CIA) e
- *    a data/hora da presença (1º login dentro do plantão).
+ *  - EQUIPE_REGULACAO: escala de Reguladores CIA e Administradores por dia e turno
+ *    (SD 07h-19h / SN 19h-07h).
+ *  - EQUIPE_REGULACAO_USUARIO: integrantes (usuários com perfil Regulador CIA ou
+ *    Administrador) e a data/hora da presença (1º login dentro do plantão).
  * A equipe de regulação NÃO se vincula a chamados nem a unidades.
  * Executar no banco da aplicação ANTES de publicar a versão.
  * Pode ser executado mais de uma vez: não duplica nem exclui registros.
  *
  * Após executar: cadastrar a aplicação "equipe_regulacao" na tela de Aplicações
- * e liberá-la aos perfis REGULADOR CIA e DESENVOLVEDOR.
+ * e liberá-la aos perfis desejados na tela de Perfis.
  */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;

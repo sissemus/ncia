@@ -13,37 +13,36 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Regras da escala de regulação: uma equipe ativa por data e turno, integrantes
- * somente usuários ativos com perfil Regulador CIA, renovação pelo "repetir no
+ * somente usuários ativos com perfil Regulador CIA ou Administrador, renovação pelo "repetir no
  * próximo plantão" e presença registrada no 1º login dentro do plantão.
  */
 class EquipeRegulacaoService
 {
-    /** A tela é operada por Regulador CIA e Desenvolvedor. */
-    public function usuarioPodeGerenciar($usuarioId = null)
-    {
-        return DB::table('USUARIO_PERFIL as up')
-            ->join('PERFIL as p', 'p.PERFIL_ID', '=', 'up.PERFIL_ID')
-            ->where('up.USUARIO_ID', $usuarioId ?: Auth::id())
-            ->where('up.USUARIO_PERFIL_ATIVO', 1)
-            ->where('p.PERFIL_ATIVO', 1)
-            ->whereIn('up.PERFIL_ID', [PerfilEnum::DESENVOLVEDOR, PerfilEnum::REGULADOR_CIA])
-            ->exists();
-    }
+    /** Perfis que podem compor a escala da regulação. */
+    const PERFIS_ESCALA = [PerfilEnum::REGULADOR_CIA, PerfilEnum::ADMINISTRADOR];
 
-    /** Usuários ativos com perfil Regulador CIA ativo (candidatos a integrante). */
+    /**
+     * Usuários ativos com perfil Regulador CIA ou Administrador ativo (candidatos
+     * a integrante). PERFIL_ESCALA: quem tem os dois perfis aparece como Regulador CIA.
+     */
     public function usuariosElegiveis()
     {
+        $perfilAtivo = function ($perfis) {
+            return DB::table('USUARIO_PERFIL as up')
+                ->join('PERFIL as p', 'p.PERFIL_ID', '=', 'up.PERFIL_ID')
+                ->whereColumn('up.USUARIO_ID', 'USUARIO.USUARIO_ID')
+                ->where('up.USUARIO_PERFIL_ATIVO', 1)
+                ->where('p.PERFIL_ATIVO', 1)
+                ->whereIn('up.PERFIL_ID', $perfis)
+                ->select(DB::raw(1));
+        };
+        $regulador = $perfilAtivo([PerfilEnum::REGULADOR_CIA]);
+
         return Usuario::select('USUARIO_ID', 'USUARIO_NOME', 'USUARIO_LOGIN')
+            ->selectRaw("CASE WHEN EXISTS ({$regulador->toSql()}) THEN 'REGULADOR CIA' ELSE 'ADMINISTRADOR' END AS PERFIL_ESCALA",
+                $regulador->getBindings())
             ->where('USUARIO_ATIVO', 1)
-            ->whereExists(function ($q) {
-                $q->select(DB::raw(1))
-                    ->from('USUARIO_PERFIL as up')
-                    ->join('PERFIL as p', 'p.PERFIL_ID', '=', 'up.PERFIL_ID')
-                    ->whereColumn('up.USUARIO_ID', 'USUARIO.USUARIO_ID')
-                    ->where('up.USUARIO_PERFIL_ATIVO', 1)
-                    ->where('p.PERFIL_ATIVO', 1)
-                    ->where('up.PERFIL_ID', PerfilEnum::REGULADOR_CIA);
-            })
+            ->addWhereExistsQuery($perfilAtivo(self::PERFIS_ESCALA))
             ->orderBy('USUARIO_NOME')
             ->get();
     }
@@ -122,7 +121,7 @@ class EquipeRegulacaoService
 
         if (!$integrantes) {
             throw ValidationException::withMessages([
-                'integrantes' => 'A equipe de origem não possui integrantes ativos com perfil Regulador CIA para repetir.',
+                'integrantes' => 'A equipe de origem não possui integrantes ativos com perfil Regulador CIA ou Administrador para repetir.',
             ]);
         }
 
@@ -216,7 +215,7 @@ class EquipeRegulacaoService
         if ($invalidos) {
             $nomes = Usuario::whereIn('USUARIO_ID', $invalidos)->pluck('USUARIO_NOME')->implode(', ');
             throw ValidationException::withMessages([
-                'integrantes' => 'Somente usuários ativos com perfil Regulador CIA podem compor a equipe'
+                'integrantes' => 'Somente usuários ativos com perfil Regulador CIA ou Administrador podem compor a equipe'
                     . ($nomes ? ": {$nomes}." : '.'),
             ]);
         }

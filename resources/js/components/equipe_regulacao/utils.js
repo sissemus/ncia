@@ -43,6 +43,15 @@ export default {
         return { turno: 'SD', data: `${amanha.getFullYear()}-${pad(amanha.getMonth() + 1)}-${pad(amanha.getDate())}` };
     },
 
+    // Etiqueta do integrante na escala (PERFIL_ESCALA vem do backend).
+    corPerfil(perfil) {
+        return perfil === 'ADMINISTRADOR' ? 'deep-purple' : 'blue darken-2';
+    },
+
+    textoPerfil(perfil) {
+        return perfil === 'ADMINISTRADOR' ? 'Administrador' : 'Regulador CIA';
+    },
+
     mensagemErro(error, fallback = 'Não foi possível concluir a operação. Tente novamente.') {
         const data = error && error.response && error.response.data;
         if (data && data.mensagem) return data.mensagem;

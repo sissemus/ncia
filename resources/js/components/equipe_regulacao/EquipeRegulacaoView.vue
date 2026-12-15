@@ -27,7 +27,7 @@
                             :items="opcoesTurno" v-model="filtro.TURNO"></v-select>
                     </v-col>
                     <v-col cols="12" sm="4" md="4">
-                        <v-text-field label="Regulador" prepend-inner-icon="mdi-account-search" outlined dense
+                        <v-text-field label="Integrante" prepend-inner-icon="mdi-account-search" outlined dense
                             hide-details clearable autocomplete="off" placeholder="Nome do integrante"
                             v-model="filtro.USUARIO_NOME" @keyup.enter="pesquisar"></v-text-field>
                     </v-col>
@@ -79,7 +79,7 @@
                             </div>
                         </v-col>
 
-                        <!-- Reguladores e presença -->
+                        <!-- Integrantes (Regulador CIA / Administrador) e presença -->
                         <v-col cols="12" md="6">
                             <div v-for="itg in (eqp.integrantes || [])" :key="itg.EQUIPE_REGULACAO_USUARIO_ID"
                                 class="d-flex align-center integrante">
@@ -87,13 +87,17 @@
                                 <span class="body-2 font-weight-medium mr-2">
                                     {{ itg.usuario ? itg.usuario.USUARIO_NOME : '-' }}
                                 </span>
+                                <v-chip v-if="itg.PERFIL_ESCALA" x-small outlined class="mr-2"
+                                    :color="corPerfil(itg.PERFIL_ESCALA)">
+                                    {{ textoPerfil(itg.PERFIL_ESCALA) }}
+                                </v-chip>
                                 <v-chip x-small label :color="presenca(eqp, itg).cor" text-color="white">
                                     <v-icon x-small left>{{ presenca(eqp, itg).icone }}</v-icon>
                                     {{ presenca(eqp, itg).texto }}
                                 </v-chip>
                             </div>
                             <div v-if="!(eqp.integrantes || []).length" class="caption grey--text">
-                                Nenhum regulador ativo
+                                Nenhum integrante ativo
                             </div>
                         </v-col>
 
@@ -323,7 +327,7 @@ export default {
             Swal.fire({
                 icon: 'question',
                 title: 'Repetir no próximo plantão',
-                text: `Criar a equipe de ${this.descricaoSeguinte(eqp)} com os mesmos reguladores da equipe Nº ${eqp.EQUIPE_REGULACAO_ID}?`,
+                text: `Criar a equipe de ${this.descricaoSeguinte(eqp)} com os mesmos integrantes da equipe Nº ${eqp.EQUIPE_REGULACAO_ID}?`,
                 showDenyButton: true,
                 confirmButtonText: 'Repetir',
                 denyButtonText: 'Cancelar',

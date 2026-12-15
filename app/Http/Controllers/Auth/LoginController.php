@@ -105,8 +105,8 @@ class LoginController extends Controller {
     }
 
     /**
-     * Presença do Regulador CIA: 1º login dentro do plantão da sua equipe de
-     * regulação. Uma falha aqui nunca impede o login.
+     * Presença na escala da regulação (Regulador CIA / Administrador): 1º login
+     * dentro do plantão da sua equipe de regulação. Uma falha aqui nunca impede o login.
      */
     private function registrarPresencaRegulacao(): void {
         try {

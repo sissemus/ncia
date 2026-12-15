@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Escala de Reguladores CIA por dia e turno. Não se vincula a chamados nem a
+ * Escala de Reguladores CIA e Administradores por dia e turno. Não se vincula a chamados nem a
  * unidades: serve para registrar quem está de plantão na regulação e a
  * presença (1º login dentro do plantão).
  */
@@ -37,6 +37,9 @@ class EquipeRegulacao extends Model
         "CREATED_AT" => "datetime:Y-m-d H:i:s",
         "UPDATED_AT" => "datetime:Y-m-d H:i:s",
     ];
+
+    /** Relações devolvidas ao front (perfis para a etiqueta Regulador CIA / Administrador). */
+    const RELACOES = ['integrantes.usuario.usuarioPerfis'];
 
     protected static function booted()
     {
@@ -99,7 +102,7 @@ class EquipeRegulacao extends Model
                 'integrantes' => function ($q) {
                     $q->orderBy('EQUIPE_REGULACAO_USUARIO_ID');
                 },
-                'integrantes.usuario',
+                'integrantes.usuario.usuarioPerfis',
             ])
             ->when($situacao === 'ATIVAS', function (Builder $query) {
                 $query->where('EQUIPE_REGULACAO_ATIVO', 1);

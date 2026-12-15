@@ -36,8 +36,8 @@ class EquipeRegulacaoRequest extends FormRequest
             "EQUIPE_REGULACAO_ID" => "<b>EQUIPE</b>",
             "EQUIPE_REGULACAO_TURNO" => "<b>TURNO</b>",
             "EQUIPE_REGULACAO_DATA" => "<b>DATA</b>",
-            "integrantes" => "<b>REGULADORES SELECIONADOS</b>",
-            "integrantes.*.USUARIO_ID" => "<b>REGULADOR</b>",
+            "integrantes" => "<b>INTEGRANTES SELECIONADOS</b>",
+            "integrantes.*.USUARIO_ID" => "<b>INTEGRANTE</b>",
         ];
     }
 }

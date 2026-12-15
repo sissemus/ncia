@@ -31,14 +31,14 @@
 
                 <v-row>
                     <v-col cols="12" sm="9">
-                        <v-autocomplete label="Regulador" prepend-inner-icon="mdi-account-search"
+                        <v-autocomplete label="Integrante" prepend-inner-icon="mdi-account-search"
                             :items="disponiveis" item-value="USUARIO_ID" item-text="USUARIO_NOME"
                             v-model="usuarioSelecionado" :loading="carregandoUsuarios"
-                            no-data-text="Nenhum usuário ativo com perfil Regulador CIA disponível.">
+                            no-data-text="Nenhum usuário ativo com perfil Regulador CIA ou Administrador disponível.">
                             <template v-slot:item="{ item }">
                                 <v-list-item-content>
                                     <v-list-item-title>{{ item.USUARIO_NOME }}</v-list-item-title>
-                                    <v-list-item-subtitle>{{ item.USUARIO_LOGIN }}</v-list-item-subtitle>
+                                    <v-list-item-subtitle>{{ item.USUARIO_LOGIN }} · {{ textoPerfil(item.PERFIL_ESCALA) }}</v-list-item-subtitle>
                                 </v-list-item-content>
                             </template>
                         </v-autocomplete>
@@ -53,8 +53,9 @@
                 <v-simple-table dense>
                     <thead>
                         <tr>
-                            <th>Regulador</th>
+                            <th>Integrante</th>
                             <th>Login</th>
+                            <th>Perfil</th>
                             <th class="text-right">Remover</th>
                         </tr>
                     </thead>
@@ -62,6 +63,11 @@
                         <tr v-for="itg in integrantes" :key="itg.USUARIO_ID">
                             <td>{{ itg.USUARIO_NOME }}</td>
                             <td>{{ itg.USUARIO_LOGIN }}</td>
+                            <td>
+                                <v-chip v-if="itg.PERFIL_ESCALA" x-small outlined :color="corPerfil(itg.PERFIL_ESCALA)">
+                                    {{ textoPerfil(itg.PERFIL_ESCALA) }}
+                                </v-chip>
+                            </td>
                             <td class="text-right">
                                 <v-btn icon small color="error" @click="remover(itg)">
                                     <v-icon small>mdi-delete</v-icon>
@@ -69,7 +75,7 @@
                             </td>
                         </tr>
                         <tr v-if="!integrantes.length">
-                            <td colspan="3" class="caption grey--text">Nenhum regulador adicionado.</td>
+                            <td colspan="4" class="caption grey--text">Nenhum integrante adicionado.</td>
                         </tr>
                     </tbody>
                 </v-simple-table>
@@ -155,6 +161,7 @@ export default {
                     USUARIO_ID: itg.USUARIO_ID,
                     USUARIO_NOME: itg.usuario ? itg.usuario.USUARIO_NOME : `Usuário ${itg.USUARIO_ID}`,
                     USUARIO_LOGIN: itg.usuario ? itg.usuario.USUARIO_LOGIN : '',
+                    PERFIL_ESCALA: itg.PERFIL_ESCALA,
                 }));
             } else {
                 // Padrão: plantão em curso (SN de madrugada pertence ao dia anterior).
@@ -173,7 +180,7 @@ export default {
                 const { data } = await axios.get(`${this.baseUrl}/equipe_regulacao/usuarios-elegiveis`);
                 this.usuarios = data || [];
             } catch (error) {
-                Swal.fire('Não foi possível carregar os reguladores', this.mensagemErro(error), 'error');
+                Swal.fire('Não foi possível carregar os integrantes', this.mensagemErro(error), 'error');
             } finally {
                 this.carregandoUsuarios = false;
             }

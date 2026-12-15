@@ -9,8 +9,8 @@ use App\Services\PlantaoEquipeService;
 use Illuminate\Http\Request;
 
 /**
- * Cadastro das equipes de regulação (Reguladores CIA por dia e turno).
- * Acesso: aplicação "equipe_regulacao" + perfil Regulador CIA ou Desenvolvedor.
+ * Cadastro das equipes de regulação (Reguladores CIA e Administradores por dia e turno).
+ * Acesso: aplicação "equipe_regulacao", liberada aos perfis na tela de Perfis.
  */
 class EquipeRegulacaoController extends Controller
 {
@@ -20,10 +20,6 @@ class EquipeRegulacaoController extends Controller
     public function __construct(EquipeRegulacaoService $servico)
     {
         $this->servico = $servico;
-        $this->middleware(function ($request, $next) {
-            abort_unless($this->servico->usuarioPodeGerenciar(), 403);
-            return $next($request);
-        });
     }
 
     public function view()
@@ -40,7 +36,7 @@ class EquipeRegulacaoController extends Controller
 
     public function buscar($id)
     {
-        return response(EquipeRegulacao::with('integrantes.usuario')->findOrFail($id));
+        return response(EquipeRegulacao::with(EquipeRegulacao::RELACOES)->findOrFail($id));
     }
 
     public function usuariosElegiveis()
@@ -52,7 +48,7 @@ class EquipeRegulacaoController extends Controller
     {
         $id = $this->servico->salvar($request->validated());
 
-        return response(EquipeRegulacao::with('integrantes.usuario')->findOrFail($id), 201);
+        return response(EquipeRegulacao::with(EquipeRegulacao::RELACOES)->findOrFail($id), 201);
     }
 
     public function alterar(EquipeRegulacaoRequest $request)
@@ -60,7 +56,7 @@ class EquipeRegulacaoController extends Controller
         $dados = $request->validated();
         $id = $this->servico->salvar($dados, $dados['EQUIPE_REGULACAO_ID']);
 
-        return response(EquipeRegulacao::with('integrantes.usuario')->findOrFail($id));
+        return response(EquipeRegulacao::with(EquipeRegulacao::RELACOES)->findOrFail($id));
     }
 
     public function repetir(Request $request)
