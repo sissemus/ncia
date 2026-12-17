@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\PertenceAViagem;
+use App\MyLibs\RTG;
 use App\MyLibs\SituacaoChamadoEnum;
 use Illuminate\Database\Eloquent\Model;
 
@@ -55,5 +56,11 @@ class ChamadoSituacao extends Model
     public function usuario()
     {
         return $this->belongsTo(Usuario::class, "USUARIO_ID", "USUARIO_ID");
+    }
+
+    public function situacao()
+    {
+        return $this->belongsTo(TabelaGenerica::class, 'TG_SITUACAO_ID', 'COLUNA_ID')
+        ->where('TABELA_ID', RTG::SITUACAO_CHAMADO);
     }
 }

@@ -2,7 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Chamado;
+use App\Models\Diagnostico;
+use App\Models\Procedimento;
+use App\Models\RelatorioChamado;
+use App\Models\TabelaGenerica;
+use App\Models\Unidade;
 use App\Models\Usuario;
+use App\Models\Veiculo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Jaspersoft\Client\Client;
@@ -27,17 +34,73 @@ class RelatorioController extends Controller
         ];
     }    
 
-    // public function veiculoQtdAtend(Request $request)
-    // {
-    //     $formato = $request->input('formato') === 'xlsx' ? 'xlsx' : 'pdf';
-        
-    //     return view('relatorio.relatorio_veiculo_qtd_atend_view')
-    //         ->with([
-    //             // 'menus' => Usuario::getUserMenu(),
-    //             'usuario' => Usuario::getById(auth()->id()),
-    //         ]);
+    public function chamadosListar(Request $request){
 
-    // }
+        // $parametros = 
+        // dd($request->input());
+
+        $dados = RelatorioChamado::listar($request->input());
+
+        return $dados;
+
+    }
+
+    public function relatoriosEIndicadores(Request $request)
+    {
+        $unidades = Unidade::pesquisar(new Request([
+            'UNIDADE_NOME' => null,
+            'UNIDADE_ATIVO' => 1,
+            'UNIDADE_SOLICITANTE' => null,
+        ]));
+
+        $diagnosticos = Diagnostico::pesquisar(new Request([
+            'DIAGNOSTICO_ATIVO' => 1
+        ]));
+
+        $procedimentos = Procedimento::pesquisar(new Request([
+            'PROCEDIMENTO_ATIVO' => 1
+        ]));
+
+        $cores = [
+            'VERMELHO' => 'red',
+            'LARANJA'  => 'orange',
+            'AMARELO'  => 'yellow',
+            'VERDE'    => 'green',
+            'AZUL'     => 'blue',
+        ];
+
+        $cores = [
+            1 => 'red',
+            2 => 'orange',
+            3 => 'yellow',
+            4 => 'green',
+            5 => 'blue',
+        ];
+
+        $prioridades = TabelaGenerica::pesquisar(new Request([
+            'TABELA_ID' => 11,
+            'ATIVO' => 1,
+        ]))
+        ->where('COLUNA_ID', '>', 0)
+        ->map(function ($p) use ($cores) {
+            $p->cor = $cores[$p->COLUNA_ID] ?? 'grey';   // ajuste o nome da coluna
+            return $p;
+        })->values();
+
+        // dd($prioridades);
+
+        $veiculos = Veiculo::pesquisar(new Request([
+            'VEICULO_ATIVO' => 1
+        ]));
+
+        return view('relatorio.relatorios_e_indicadores', compact('unidades', 'diagnosticos','procedimentos', 'veiculos', 'prioridades'))
+            ->with([
+                'usuario' => Usuario::getById(auth()->id()),
+            ]);
+
+        
+
+    }
 
     public function relatorioUnidadeQtdAtendimentos(Request $request)
     {

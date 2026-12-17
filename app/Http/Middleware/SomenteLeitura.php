@@ -9,12 +9,12 @@ use Illuminate\Http\Request;
 /**
  * Bloqueia qualquer requisição de escrita (POST/PUT/PATCH/DELETE) de usuários
  * com perfil somente consulta (COORDENAÇÃO CIA), exceto a troca da própria senha
- * e a impressão de relatórios (POST que só gera o arquivo, sem gravar no banco).
+ * e a consulta/impressão de relatórios (POSTs que só leem dados, sem gravar no banco).
  */
 class SomenteLeitura
 {
     const ROTAS_LIBERADAS = ['alterar-senha'];
-    const CAMINHOS_LIBERADOS = ['relatorio/*_impressao'];
+    const CAMINHOS_LIBERADOS = ['relatorio/*_impressao', 'relatorio/chamadosListar'];
 
     public function handle(Request $request, Closure $next)
     {

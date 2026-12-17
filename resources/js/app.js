@@ -55,6 +55,7 @@ Vue.component('relatorio-veiculo-qtd-atend', require('./components/relatorio/Rel
 Vue.component('relatorio-unidade-qtd-atendimentos', require('./components/relatorio/RelatorioNCiaUnidadeQtdAtendConcCanc.vue').default);
 Vue.component('relatorio-veiculo-qtd-atendimentos', require('./components/relatorio/RelatorioNCiaVeicQtdAtend.vue').default);
 Vue.component('relatorio-prioridade-qtd-atendimentos', require('./components/relatorio/RelatorioNCiaPrioridadeQtdAtend.vue').default);
+Vue.component('relatorios-e-indicadores', require('./components/relatorio/RelatoriosEIndicadores.vue').default);
 // Vue.component('equipe-profissional-view', require('./components/equipeProfissional/EquipeProfissionalView.vue').default);
 
 
