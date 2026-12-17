@@ -9,4 +9,5 @@ class PerfilEnum
     const REGULADOR_CIA = 3;
     const UNIDADE = 4;
     const EQUIPE_ASSISTENCIAL = 5;
+    const COORDENACAO_CIA = 6;
 }

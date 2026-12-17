@@ -132,6 +132,7 @@ class AtualizacaoClinicaController extends Controller
             PerfilEnum::DESENVOLVEDOR,
             PerfilEnum::ADMINISTRADOR,
             PerfilEnum::REGULADOR_CIA,
+            PerfilEnum::COORDENACAO_CIA,
         ])->isNotEmpty()) {
             return;
         }

@@ -5,7 +5,7 @@
                 <v-icon color="primary" class="mr-2">mdi-account-group</v-icon>
                 <v-toolbar-title>Cadastro de Equipes</v-toolbar-title>
                 <v-spacer></v-spacer>
-                <v-tooltip bottom>
+                <v-tooltip v-if="podeEditar" bottom>
                     <template v-slot:activator="{ on, attrs }">
                         <v-btn fab small elevation="2" color="primary" dark v-bind="attrs" v-on="on" @click="novoEquipe">
                             <v-icon>mdi-plus</v-icon>
@@ -43,7 +43,7 @@
                         <v-btn outlined color="grey darken-1" class="mr-2" @click="clear">
                             <v-icon left>mdi-eraser</v-icon> Limpar
                         </v-btn>
-                        <v-tooltip bottom>
+                        <v-tooltip v-if="podeEditar" bottom>
                             <template v-slot:activator="{ on, attrs }">
                                 <v-btn outlined color="warning" v-bind="attrs" v-on="on"
                                     :disabled="processandoEquipeId !== null" @click="desativarEquipesTodas">
@@ -137,7 +137,7 @@
                                     </template>
                                     <span>Trocar plantão</span>
                                 </v-tooltip>
-                                <v-tooltip bottom>
+                                <v-tooltip v-if="podeEditar" bottom>
                                     <template v-slot:activator="{ on, attrs }">
                                         <v-btn icon v-bind="attrs" v-on="on" aria-label="Editar equipe"
                                             :disabled="processandoEquipeId !== null || dialogPlantao"
@@ -147,7 +147,7 @@
                                     </template>
                                     <span>Editar equipe</span>
                                 </v-tooltip>
-                                <v-tooltip bottom>
+                                <v-tooltip v-if="podeEditar" bottom>
                                     <template v-slot:activator="{ on, attrs }">
                                         <!-- span: tooltip também aparece com o botão desabilitado -->
                                         <span v-bind="attrs" v-on="on">
@@ -231,6 +231,7 @@ export default {
         profissionais: {type: Array, default: () => []},
         tiposVeiculo: {type: Array, default: () => []},
         podeTrocarPlantao: {type: Boolean, default: false},
+        podeEditar: {type: Boolean, default: true},
     },
     data() {
         return {

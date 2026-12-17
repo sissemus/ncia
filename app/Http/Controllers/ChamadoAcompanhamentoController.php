@@ -67,7 +67,7 @@ class ChamadoAcompanhamentoController extends Controller
         $userUnidades = null;
         $equipeIds = null;
 
-        if ($this->podeVisualizarTodos($perfis)) {
+        if ($this->podeConsultarTodos($perfis)) {
             $userUnidades = null;
         } elseif ($perfis->contains(PerfilEnum::EQUIPE_ASSISTENCIAL)) {
             $equipeIds = $this->acessoEquipe->equipeIdsDoUsuario(false)->all();
@@ -179,7 +179,7 @@ class ChamadoAcompanhamentoController extends Controller
 
     private function autorizarChamado(Chamado $chamado, $perfis)
     {
-        if ($this->podeVisualizarTodos($perfis)) {
+        if ($this->podeConsultarTodos($perfis)) {
             return;
         }
 
@@ -234,6 +234,13 @@ class ChamadoAcompanhamentoController extends Controller
         ])->isNotEmpty();
     }
 
+    /** Visualiza chamados de todas as unidades (inclui o perfil somente consulta). */
+    private function podeConsultarTodos($perfis)
+    {
+        return $this->podeVisualizarTodos($perfis)
+            || $perfis->contains(PerfilEnum::COORDENACAO_CIA);
+    }
+
     private function podeEncerrar($perfis)
     {
         return $perfis->intersect([
@@ -251,6 +258,7 @@ class ChamadoAcompanhamentoController extends Controller
             PerfilEnum::REGULADOR_CIA,
             PerfilEnum::UNIDADE,
             PerfilEnum::EQUIPE_ASSISTENCIAL,
+            PerfilEnum::COORDENACAO_CIA,
         ])->isNotEmpty(), 403);
     }
 }
