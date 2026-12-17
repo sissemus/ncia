@@ -41,7 +41,7 @@
                     <v-col cols="12" md="3">
                         <div class="text-caption mb-1">Situação</div>
                         <v-btn-toggle
-                            v-model="errors.SITUACAO_ID"
+                            v-model="errors.CHAMADO_SITUACAO_ID"
                             color="primary"
                             mandatory
                             dense
@@ -111,7 +111,7 @@
                     <v-col cols="12" md="3">
                         <div class="text-caption mb-1">Paciente em vulnerabilidade</div>
                         <v-btn-toggle
-                            v-model="errors.paciente_vulnerabilidade_id"
+                            v-model="errors.PACIENTE_VULNERABILIDADE_SOCIAL"
                             color="primary"
                             mandatory
                             dense>
@@ -197,25 +197,33 @@
                     {{ formatarDataHora(item.CHAMADO_DATA) }}
                 </template>
 
-                <template v-slot:item.SITUACAO="{ item }">
-                    <v-chip small label
-                        :color="`${coresSituacao[item.SITUACAO] || 'grey'} lighten-4`"
-                        :text-color="`${coresSituacao[item.SITUACAO] || 'grey'} darken-4`">
-                        {{ item.SITUACAO }}
+                <template v-slot:item.chamadoSituacao.TG_SITUACAO_ID="{ item }">
+                    <v-chip v-if="item.chamadoSituacao" small label
+                        :color="`${coresSituacao[item.chamadoSituacao.TG_SITUACAO_ID] || 'grey'} lighten-4`"
+                        :text-color="`${coresSituacao[item.chamadoSituacao.TG_SITUACAO_ID] || 'grey'} darken-4`">
+                        {{ item.chamadoSituacao.situacao && item.chamadoSituacao.situacao.DESCRICAO }}
                     </v-chip>
                 </template>
 
-                <template v-slot:item.PRIORIDADE="{ item }">
+                <template v-slot:item.chamadoPrioridade.COLUNA_ID="{ item }">
                     <v-chip small label
-                        :color="`${coresPrioridade[item.PRIORIDADE] || 'grey'} lighten-4`">
-                        <v-icon x-small left :color="coresPrioridade[item.PRIORIDADE]">mdi-circle</v-icon>
-                        {{ item.PRIORIDADE }}
+                        :color="`${coresPrioridade[item.chamadoPrioridade.COLUNA_ID] || 'grey'} lighten-4`">
+                        <v-icon x-small left :color="coresPrioridade[item.chamadoPrioridade.COLUNA_ID]">mdi-circle</v-icon>
+                        {{ item.chamadoPrioridade.DESCRICAO }}
                     </v-chip>
                 </template>
 
-                <template v-slot:item.VULNERABILIDADE="{ item }">
-                    <v-chip small label :color="item.VULNERABILIDADE === 'Sim' ? 'red lighten-4' : 'grey lighten-3'">
-                        {{ item.VULNERABILIDADE }}
+                <template v-slot:item.chamadoDiagnostico.DIAGNOSTICO_ID="{ item }">
+                    {{ item.chamadoDiagnostico.diagnostico.DIAGNOSTICO_DESCRICAO }}
+                </template>
+
+                <template v-slot:item.chamadoProcedimento.PROCEDIMENTO_ID="{ item }">
+                    {{ item.chamadoProcedimento && item.chamadoProcedimento.procedimento.PROCEDIMENTO_DESCRICAO }}
+                </template>
+
+                <template v-slot:item.paciente.PACIENTE_VULNERABILIDADE_SOCIAL="{ item }">
+                    <v-chip small label :color="item.paciente.PACIENTE_VULNERABILIDADE_SOCIAL === 1 ? 'red lighten-4' : 'grey lighten-3'">
+                        {{ item.paciente.PACIENTE_VULNERABILIDADE_SOCIAL }}
                     </v-chip>
                 </template>
 
@@ -252,13 +260,13 @@ import TratarErroAjax from "../assets/TratarErroAjax";
 import {mapGetters} from 'vuex';
 const filtrosIniciais = () => ({
     periodo: [],
-    SITUACAO_ID: null,
-    PRIORIDADE_ID: null,
+    CHAMADO_SITUACAO_ID: null,
+    TG_PRIORIDADE_ID: null,
     UNIDADE_ID_SOLICITANTE: null,
     UNIDADE_ID_DESTINO: null,
     DIAGNOSTICO_ID: null,
     PROCEDIMENTO_ID: null,
-    paciente_vulnerabilidade_id: 'Todos',
+    PACIENTE_VULNERABILIDADE_SOCIAL: 'Todos',
     VEICULO_ID: null,
 });
 export default {
@@ -291,9 +299,9 @@ export default {
             relatorioSaidaSelecionado: 'RelatoriosEIndicadores',
             TG_PRIORIDADE_ID: null,
             pacientesVulnerabilidades:[
-                {id: 'Todos', text:'Todos'},
-                {id: 'Sim', text:'Sim'},
-                {id: 'Não', text:'Não'},
+                {id: null, text:'Todos'},
+                {id: 1, text:'Sim'},
+                {id: 0, text:'Não'},
             ],
             situacoes:[
                 {id: '1', text:'Em análise'},
@@ -306,14 +314,14 @@ export default {
             colunas: [
                 { text: 'ID / Chamado', value: 'CHAMADO_ID' },
                 { text: 'Data / Hora', value: 'CHAMADO_DATA' },
-                { text: 'Situação', value: 'SITUACAO' },
-                { text: 'Prioridade', value: 'PRIORIDADE' },
-                { text: 'Unidade Solicitante', value: 'unidade_solicitante.UNIDADE_NOME' },
-                { text: 'Unidade Destino', value: 'unidade_destino.UNIDADE_NOME' },
-                { text: 'Diagnóstico', value: 'diagnostico.DIAGNOSTICO_DESCRICAO' },
-                { text: 'Procedimento', value: 'procedimento.PROCEDIMENTO_DESCRICAO' },
-                { text: 'Vulnerabilidade', value: 'VULNERABILIDADE' },
-                { text: 'Veículo', value: 'veiculo.VEICULO_IDENTIFICACAO' },
+                { text: 'Situação', value: 'chamadoSituacao.TG_SITUACAO_ID' },
+                { text: 'Prioridade', value: 'chamadoPrioridade.COLUNA_ID' },
+                { text: 'Unidade Solicitante', value: 'unidadeSolicitante.UNIDADE_NOME' },
+                { text: 'Unidade Destino', value: 'unidadeDestino.UNIDADE_NOME' },
+                { text: 'Diagnóstico', value: 'chamadoDiagnostico.diagnostico.DIAGNOSTICO_DESCRICAO' },
+                { text: 'Procedimento', value: 'chamadoProcecimento.procedimento.PROCEDIMENTO_DESCRICAO' },
+                { text: 'Vulnerabilidade', value: 'paciente.PACIENTE_VULNERABILIDADE_SOCIAL' },
+                { text: 'Veículo', value: 'equipe.veiculo.VEICULO_IDENTIFICACAO' },
                 { text: 'Ações', value: 'acoes', sortable: false },
             ],
             coresSituacao: {
@@ -407,7 +415,7 @@ export default {
             const formato = this.formatoSaidaSelecionado;
 
             axios.post(`${this.baseUrl}/relatorio/exportar`,
-                { ...this.errors, periodo: this.periodo, PRIORIDADE_ID: this.TG_PRIORIDADE_ID, formato },
+                { ...this.errors, periodo: this.periodo, TG_PRIORIDADE_ID: this.TG_PRIORIDADE_ID, formato },
                 { responseType: 'blob' })
                 .then(({ data }) => {
                     const link = document.createElement('a');
@@ -430,7 +438,7 @@ export default {
             axios.post(`${this.baseUrl}/relatorio/chamadosListar?page=${pagina}`, {
                 ...this.errors,
                 CHAMADO_DATA_PERIODO: this.periodo,
-                PRIORIDADE_ID: this.TG_PRIORIDADE_ID,
+                TG_PRIORIDADE_ID: this.TG_PRIORIDADE_ID,
             })
             .then(({ data }) => {
                 console.log('resposta:', data);   // para conferir o formato
@@ -454,7 +462,7 @@ export default {
             this.diagnostico = null;
             this.procedimento = null;
             this.veiculo = null;
-            this.errors.SITUACAO_ID = null;
+            this.errors.CHAMADO_SITUACAO_ID = null;
         },
     },
 }

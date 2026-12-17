@@ -42,10 +42,6 @@ class RelatorioChamado extends Model
         "CHAMADO_AMBULANCIA_EXTRA",
     ];
 
-    public function chamadoDiagnostico(){
-        return $this->belongsTo(ChamadoDiagnostico::class, 'CHAMADO_ID', 'CHAMADO_ID');
-    }
-
     public function unidadeSolicitante(){
         return $this->belongsTo(Unidade::class, 'UNIDADE_ID_SOLICITANTE', 'UNIDADE_ID');
     }
@@ -58,14 +54,17 @@ class RelatorioChamado extends Model
         return $this->belongsTo(ChamadoEquipe::class, 'CHAMADO_ID', 'CHAMADO_ID');
     }
 
-    public function procedimentos()
-    {
-        return $this->belongsToMany(Procedimento::class, "CHAMADO_PROCEDIMENTO", "CHAMADO_ID", "PROCEDIMENTO_ID");
+    public function chamadoDiagnostico(){
+        return $this->belongsTo(ChamadoDiagnostico::class, 'CHAMADO_ID', 'CHAMADO_ID');
     }
 
-    public function diagnosticos()
+    public function chamadoProcedimento()
     {
-        return $this->belongsToMany(Diagnostico::class, "CHAMADO_DIAGNOSTICO", "CHAMADO_ID", "DIAGNOSTICO_ID");
+        return $this->belongsTo(ChamadoProcedimento::class, "CHAMADO_ID", "CHAMADO_ID");
+    }
+
+    public function paciente(){
+        return $this->belongsTo(Paciente::class, 'PACIENTE_ID', 'PACIENTE_ID');
     }
 
     public function chamadoSituacao(){
@@ -86,7 +85,11 @@ class RelatorioChamado extends Model
     public static function listar($request = null) {
 
         $dados = self::with([
+            'paciente',
             'chamadoDiagnostico',
+            'chamadoDiagnostico.diagnostico',
+            'chamadoProcedimento',
+            'chamadoProcedimento.procedimento',
             'unidadeSolicitante',
             'unidadeDestino',
             'chamadoEquipe',
@@ -95,22 +98,83 @@ class RelatorioChamado extends Model
             'chamadoEquipe.equipe.equipeProfissional',
             'chamadoEquipe.equipe.equipeProfissional.profissional',
             'chamadoEquipe.equipe.equipeProfissional.profissional.tipoProfissional',
-            'procedimentos',
-            'diagnosticos',
             'chamadoSituacao',
             'chamadoSituacao.situacao',
             'chamadoPrioridade',
         ]);
 
-        if ($request) {
-            dd($request);
-            
-            $periodo = isset($request['periodo']) ? $request['periodo'] : null;
-            $TG_SITUACAO_ID = isset($request['periodo']) ? $request['periodo'] : null;
 
+        if ($request) {
+            //TABELA CHAMADO_SITUACAO
+            $CHAMADO_SITUACAO_ID = isset($request["CHAMADO_SITUACAO_ID"]) ? $request["CHAMADO_SITUACAO_ID"] : NULL;
+
+            //TABELA PACIENTE
+            $PACIENTE_VULNERABILIDADE_SOCIAL = isset($request["PACIENTE_VULNERABILIDADE_SOCIAL"]) ? $request["PACIENTE_VULNERABILIDADE_SOCIAL"] : NULL;
+
+            $UNIDADE_ID_SOLICITANTE = isset($request["UNIDADE_ID_SOLICITANTE"]) ? $request["UNIDADE_ID_SOLICITANTE"] : NULL;
+            $UNIDADE_ID_DESTINO = isset($request["UNIDADE_ID_DESTINO"]) ? $request["UNIDADE_ID_DESTINO"] : NULL;
+
+            //TABELA CHAMADO_DIAGNOSTICO
+            $DIAGNOSTICO_ID = isset($request["DIAGNOSTICO_ID"]) ? $request["DIAGNOSTICO_ID"] : NULL;
+
+            //TABELA CHAMADO_PRIORIDADE
+            $TG_PRIORIDADE_ID = isset($request["TG_PRIORIDADE_ID"]) ? $request["TG_PRIORIDADE_ID"] : NULL;
+
+            //TABELA CHAMADO_PROCEDIMENTO
+            $PROCEDIMENTO_ID = isset($request["PROCEDIMENTO_ID"]) ? $request["PROCEDIMENTO_ID"] : NULL;
+
+            //TABELAS CHAMADO_EQUIPE EQUIPE VEICULO
+            $VEICULO_ID = isset($request["VEICULO_ID"]) ? $request["VEICULO_ID"] : NULL;
+
+            $CHAMADO_DATA_PERIODO = isset($request["CHAMADO_DATA_PERIODO"]) ? $request["CHAMADO_DATA_PERIODO"] : NULL;
+            
+            $dados = $dados
+            ->when($CHAMADO_SITUACAO_ID, function($q, $c){
+                return $q->whereHas('chamadoSituacao', function($sub) use ($c){
+                    $sub->where('CHAMADO_SITUACAO.CHAMADO_SITUACAO_ID', $c);
+                });
+            })
+            ->when($DIAGNOSTICO_ID, function($q, $c){
+                return $q->whereHas('chamadoDiagnostico', function($sub) use ($c){
+                    $sub->where('CHAMADO_DIAGNOSTICO.DIAGNOSTICO_ID', $c);
+                });
+            })
+            ->when($PROCEDIMENTO_ID, function($q, $c){
+                return $q->whereHas('chamadoProcedimento', function($sub) use ($c){
+                    $sub->where('CHAMADO_PROCEDIMENTO.PROCEDIMENTO_ID', $c);
+                });
+            })
+            ->when($VEICULO_ID, function($q, $c){
+                return $q->whereHas('chamadoEquipe.equipe', function($sub) use ($c){
+                    $sub->where('EQUIPE.VEICULO_ID', $c);
+                });
+            })
+            ->when($TG_PRIORIDADE_ID, function($q, $c){
+                return $q->where('TG_PRIORIDADE_ID', $c);
+            })
+            // ->when($PACIENTE_VULNERABILIDADE_SOCIAL, function($q, $c){
+            //     return $q->whereHas('paciente', function($sub) use ($c){
+            //         $sub->where('PACIENTE.PACIENTE_VULNERABILIDADE_SOCIAL', $c);
+            //     });
+            // })
+            ->when($UNIDADE_ID_SOLICITANTE, function($q, $c){
+                return $q->where('UNIDADE_ID_SOLICITANTE', '=', $c);
+            })
+            ->when($UNIDADE_ID_DESTINO, function($q, $c){
+                return $q->where('UNIDADE_ID_DESTINO', '=', $c);
+            })
+            ->when($CHAMADO_DATA_PERIODO, function($q, $c){
+                return $q->whereBetween('CHAMADO_DATA', $c);
+            });
         }
 
+        
+        $dados = $dados
+        ->orderBy('CHAMADO_DATA')
+        ->paginate();
+
         return $dados;
+
     }
 
     
