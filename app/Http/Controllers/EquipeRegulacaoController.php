@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\EquipeRegulacao\EquipeRegulacaoRequest;
 use App\Models\EquipeRegulacao;
 use App\Services\EquipeRegulacaoService;
+use App\Services\PerfilConsultaService;
 use App\Services\PlantaoEquipeService;
 use Illuminate\Http\Request;
 
@@ -25,8 +26,9 @@ class EquipeRegulacaoController extends Controller
     public function view()
     {
         $plantaoVigente = PlantaoEquipeService::vigente();
+        $podeEditar = !PerfilConsultaService::somenteConsulta();
 
-        return view('equipe_regulacao.equipe_regulacao_view', compact('plantaoVigente'));
+        return view('equipe_regulacao.equipe_regulacao_view', compact('plantaoVigente', 'podeEditar'));
     }
 
     public function search(Request $request)

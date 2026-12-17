@@ -9,6 +9,7 @@ use App\Models\Profissional;
 use App\Models\TabelaGenerica;
 use App\Models\Veiculo;
 use App\Services\EquipeAssistencialService;
+use App\Services\PerfilConsultaService;
 use App\Services\TrocaPlantaoService;
 use App\Services\PlantaoEquipeService;
 use Carbon\Carbon;
@@ -25,8 +26,9 @@ class EquipeController extends Controller
         $tiposVeiculo = TabelaGenerica::tipoVeiculo();
         $profissionais = Profissional::listarNPesquisa();
         $podeTrocarPlantao = app(EquipeAssistencialService::class)->usuarioPodeOperarTodasEquipes();
+        $podeEditar = !PerfilConsultaService::somenteConsulta();
 
-        return view('equipe.equipe_view', compact('tiposProfissional', 'profissionais', 'tiposVeiculo', 'podeTrocarPlantao'));
+        return view('equipe.equipe_view', compact('tiposProfissional', 'profissionais', 'tiposVeiculo', 'podeTrocarPlantao', 'podeEditar'));
     }
 
     public function equipesPlantao(Request $request, EquipeAssistencialService $acesso)

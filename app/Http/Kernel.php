@@ -68,5 +68,6 @@ class Kernel extends HttpKernel
         "CompartilharVariaveis"=>CompartilharVariaveis::class,
         "alteracao.senha"=>\App\Http\Middleware\AlterarSenha::class,
         'acesso.aplicacao' => \App\Http\Middleware\AutorizarAplicacao::class,
+        'somente.leitura' => \App\Http\Middleware\SomenteLeitura::class,
     ];
 }

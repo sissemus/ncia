@@ -5,7 +5,7 @@
                 <v-icon color="primary" class="mr-2">mdi-headset</v-icon>
                 <v-toolbar-title>Equipes de Regulação</v-toolbar-title>
                 <v-spacer></v-spacer>
-                <v-tooltip bottom>
+                <v-tooltip v-if="podeEditar" bottom>
                     <template v-slot:activator="{ on, attrs }">
                         <v-btn fab small elevation="2" color="primary" dark v-bind="attrs" v-on="on" @click="nova">
                             <v-icon>mdi-plus</v-icon>
@@ -101,8 +101,8 @@
                             </div>
                         </v-col>
 
-                        <!-- Ações -->
-                        <v-col cols="12" md="2" class="text-md-right mt-2 mt-md-0">
+                        <!-- Ações (ocultas no perfil somente consulta) -->
+                        <v-col v-if="podeEditar" cols="12" md="2" class="text-md-right mt-2 mt-md-0">
                             <v-tooltip bottom>
                                 <template v-slot:activator="{ on, attrs }">
                                     <v-btn icon v-bind="attrs" v-on="on" color="primary" aria-label="Repetir no próximo plantão"
@@ -180,6 +180,7 @@ export default {
     components: { MdNovoEquipeRegulacao },
     props: {
         plantaoVigente: { type: Object, default: () => ({}) },
+        podeEditar: { type: Boolean, default: true },
     },
     data() {
         return {

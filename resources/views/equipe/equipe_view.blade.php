@@ -6,6 +6,7 @@
         :profissionais='@json($profissionais)'
         :tipos-veiculo='@json($tiposVeiculo)'
         :pode-trocar-plantao='@json($podeTrocarPlantao)'
+        :pode-editar='@json($podeEditar)'
     ></equipe-view>
     
 @endsection

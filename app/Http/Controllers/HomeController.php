@@ -10,6 +10,7 @@ use App\MyLibs\EtapaAtendimentoEnum;
 use App\MyLibs\PerfilEnum;
 use App\MyLibs\SituacaoChamadoEnum;
 use App\Services\ChamadoFluxoService;
+use App\Services\PerfilConsultaService;
 use App\Services\TipoChamadoService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,10 @@ class HomeController extends Controller
     {
         $usuarioLogado = Usuario::with(['usuarioPerfis.perfil', 'usuarioUnidades.unidade'])->find(Auth::id());
         $perfisAtivos = $this->perfisAtivos();
+        // Perfil somente consulta (COORDENAÇÃO CIA) não tem as filas da Home.
+        if (PerfilConsultaService::somenteConsulta()) {
+            return redirect('/chamado_acompanhamento');
+        }
         if ($perfisAtivos->contains(PerfilEnum::EQUIPE_ASSISTENCIAL)
             && $perfisAtivos->intersect([
                 PerfilEnum::DESENVOLVEDOR,

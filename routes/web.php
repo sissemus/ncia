@@ -53,7 +53,7 @@ Auth::routes();
 //         ->name('alterarSenha');
 // });
 
-Route::middleware(['auth', 'web', 'CompartilharVariaveis', 'alteracao.senha'])->group(function () {
+Route::middleware(['auth', 'web', 'CompartilharVariaveis', 'alteracao.senha', 'somente.leitura'])->group(function () {
     // --- ROTAS DE SENHA (Ficam livres do 'primeiro.acesso' para não dar loop) ---
     Route::prefix('usuario')->group(function () {
         Route::get('/', [UsuarioController::class, "view"]);
