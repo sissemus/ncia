@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="RelatoriosEIndicadores" pageWidth="1220" pageHeight="842" orientation="Landscape" columnWidth="1220" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0" isIgnorePagination="true" uuid="b98796a5-2636-4ac3-b756-9306a68f10b4">
+	<property name="net.sf.jasperreports.export.xls.detect.cell.type" value="true"/>
+	<property name="net.sf.jasperreports.export.xls.remove.empty.space.between.rows" value="true"/>
+	<property name="net.sf.jasperreports.export.xls.remove.empty.space.between.columns" value="true"/>
+	<property name="net.sf.jasperreports.export.xls.white.page.background" value="false"/>
+	<property name="net.sf.jasperreports.export.xls.collapse.row.span" value="false"/>
+	<property name="net.sf.jasperreports.export.xls.sheet.names.all" value="Chamados"/>
+	<style name="Titulo" fontName="SansSerif" fontSize="14" isBold="true" vTextAlign="Middle"/>
+	<style name="Info" fontName="SansSerif" fontSize="10" vTextAlign="Middle"/>
+	<style name="Cabecalho" mode="Opaque" backcolor="#37474F" forecolor="#FFFFFF" fontName="SansSerif" fontSize="10" isBold="true" vTextAlign="Middle">
+		<box leftPadding="3" rightPadding="3"><pen lineWidth="0.5" lineColor="#90A4AE"/></box>
+	</style>
+	<style name="Celula" fontName="SansSerif" fontSize="9" vTextAlign="Middle">
+		<box leftPadding="3" rightPadding="3"><pen lineWidth="0.5" lineColor="#CFD8DC"/></box>
+	</style>
+	<parameter name="pPeriodo" class="java.lang.String"/>
+	<parameter name="pFiltros" class="java.lang.String"/>
+	<parameter name="pTotal" class="java.lang.String"/>
+	<parameter name="pGeradoEm" class="java.lang.String"/>
+	<field name="CHAMADO_ID" class="java.lang.String"/>
+	<field name="CHAMADO_DATA" class="java.lang.String"/>
+	<field name="SITUACAO" class="java.lang.String"/>
+	<field name="PRIORIDADE" class="java.lang.String"/>
+	<field name="UNIDADE_SOLICITANTE" class="java.lang.String"/>
+	<field name="UNIDADE_DESTINO" class="java.lang.String"/>
+	<field name="DIAGNOSTICO" class="java.lang.String"/>
+	<field name="PROCEDIMENTO" class="java.lang.String"/>
+	<field name="VULNERABILIDADE" class="java.lang.String"/>
+	<field name="VEICULO" class="java.lang.String"/>
+	<title>
+		<band height="80" splitType="Stretch">
+			<staticText>
+				<reportElement style="Titulo" x="0" y="0" width="1220" height="24" uuid="18d55add-5bea-4e4e-87ac-0e988aee4210"/>
+				<text><![CDATA[Relatórios e Indicadores - Chamados]]></text>
+			</staticText>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Info" stretchType="RelativeToTallestObject" x="0" y="24" width="1220" height="16" uuid="57357f2b-3af7-4909-b445-6c5d406fb16e"/>
+				<textFieldExpression><![CDATA["Período: " + $P{pPeriodo}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Info" stretchType="RelativeToTallestObject" x="0" y="40" width="1220" height="16" uuid="69af6c95-5f8d-4f02-8457-074b7efbc99a"/>
+				<textFieldExpression><![CDATA["Filtros: " + $P{pFiltros}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Info" stretchType="RelativeToTallestObject" x="0" y="56" width="1220" height="16" uuid="ffebc9f1-9868-4adc-941c-8d38de6740b6"/>
+				<textFieldExpression><![CDATA["Total de chamados: " + $P{pTotal} + "    Gerado em: " + $P{pGeradoEm}]]></textFieldExpression>
+			</textField>
+		</band>
+	</title>
+	<columnHeader>
+		<band height="22" splitType="Stretch">
+			<staticText>
+				<reportElement style="Cabecalho" x="0" y="0" width="70" height="22" uuid="a221326c-3bc8-4bc3-aec5-6ec81180e6f4">
+					<property name="net.sf.jasperreports.export.xls.auto.filter" value="Start"/>
+				</reportElement>
+				<text><![CDATA[ID / Chamado]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="Cabecalho" x="70" y="0" width="95" height="22" uuid="b41acc77-b78f-4f61-b6d9-2ac851e955f2"/>
+				<text><![CDATA[Data / Hora]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="Cabecalho" x="165" y="0" width="95" height="22" uuid="1a53b227-5fa8-4dab-bad8-f71adf78709d"/>
+				<text><![CDATA[Situação]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="Cabecalho" x="260" y="0" width="75" height="22" uuid="aedcbe0e-3498-4a15-8da7-14577130ff35"/>
+				<text><![CDATA[Prioridade]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="Cabecalho" x="335" y="0" width="170" height="22" uuid="ad7f1e79-4e37-4edd-ba2b-57782716c482"/>
+				<text><![CDATA[Unidade Solicitante]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="Cabecalho" x="505" y="0" width="170" height="22" uuid="c3abdb57-da1a-4d35-8a99-3d7b19e59719"/>
+				<text><![CDATA[Unidade Destino]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="Cabecalho" x="675" y="0" width="180" height="22" uuid="8d29da89-8561-45d3-8522-7404ec50e734"/>
+				<text><![CDATA[Diagnóstico]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="Cabecalho" x="855" y="0" width="180" height="22" uuid="4d8192ec-758f-42c1-8911-e5386751b7a7"/>
+				<text><![CDATA[Procedimento]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="Cabecalho" x="1035" y="0" width="85" height="22" uuid="b4303414-836d-4d7b-b1c4-bf0aa61abb1e"/>
+				<text><![CDATA[Vulnerabilidade]]></text>
+			</staticText>
+			<staticText>
+				<reportElement style="Cabecalho" x="1120" y="0" width="100" height="22" uuid="698ed4f2-69ee-4cff-8a49-0cf2c9acb4a5">
+					<property name="net.sf.jasperreports.export.xls.auto.filter" value="End"/>
+				</reportElement>
+				<text><![CDATA[Veículo]]></text>
+			</staticText>
+		</band>
+	</columnHeader>
+	<detail>
+		<band height="18" splitType="Stretch">
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Celula" stretchType="RelativeToTallestObject" x="0" y="0" width="70" height="18" uuid="03baf8e5-82fc-45d4-a3f3-e15d39b1fc1b"/>
+				<textFieldExpression><![CDATA[$F{CHAMADO_ID}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Celula" stretchType="RelativeToTallestObject" x="70" y="0" width="95" height="18" uuid="674e1916-80eb-446d-96b0-26493897bf74"/>
+				<textFieldExpression><![CDATA[$F{CHAMADO_DATA}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Celula" stretchType="RelativeToTallestObject" x="165" y="0" width="95" height="18" uuid="730c8565-d18c-4638-9502-70bc913a5c97"/>
+				<textFieldExpression><![CDATA[$F{SITUACAO}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Celula" stretchType="RelativeToTallestObject" x="260" y="0" width="75" height="18" uuid="4945a7da-5ccc-4058-a408-0a2dcc6b02e0"/>
+				<textFieldExpression><![CDATA[$F{PRIORIDADE}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Celula" stretchType="RelativeToTallestObject" x="335" y="0" width="170" height="18" uuid="a27d44af-f486-40dd-b5ea-1cc6e2fe9b9b"/>
+				<textFieldExpression><![CDATA[$F{UNIDADE_SOLICITANTE}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Celula" stretchType="RelativeToTallestObject" x="505" y="0" width="170" height="18" uuid="b0cab02d-4589-4069-a1d7-39edb40c61ba"/>
+				<textFieldExpression><![CDATA[$F{UNIDADE_DESTINO}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Celula" stretchType="RelativeToTallestObject" x="675" y="0" width="180" height="18" uuid="7f732a3f-4a79-4f00-846f-9687e031adc6"/>
+				<textFieldExpression><![CDATA[$F{DIAGNOSTICO}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Celula" stretchType="RelativeToTallestObject" x="855" y="0" width="180" height="18" uuid="fe03238a-217c-4316-b3e6-c30999308106"/>
+				<textFieldExpression><![CDATA[$F{PROCEDIMENTO}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Celula" stretchType="RelativeToTallestObject" x="1035" y="0" width="85" height="18" uuid="026b2721-ed98-4f67-bbba-fc49ad77a441"/>
+				<textFieldExpression><![CDATA[$F{VULNERABILIDADE}]]></textFieldExpression>
+			</textField>
+			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
+				<reportElement style="Celula" stretchType="RelativeToTallestObject" x="1120" y="0" width="100" height="18" uuid="4145b05f-ff24-4eea-88ea-89928a391a70"/>
+				<textFieldExpression><![CDATA[$F{VEICULO}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+</jasperReport>

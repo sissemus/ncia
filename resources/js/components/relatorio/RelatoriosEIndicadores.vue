@@ -1,17 +1,19 @@
 <template>
     <div>
-        
         <v-card>
             <v-toolbar class="elevation-1">
                 <v-icon class="mr-1">mdi-printer</v-icon>
                 <v-toolbar-title>Relatórios e Indicadores</v-toolbar-title>
                 <v-spacer></v-spacer>
             </v-toolbar>
-            <tratar-erro-ajax id="msgRelatoriosEIndicadores"></tratar-erro-ajax>
-            <div id="msgRelatoriosEIndicadoresDebug"></div>
+
             <v-card-text>
-                <v-row>
-                    <v-col cols="12" md="3">
+                <div class="subtitle-2 mb-3">
+                    <v-icon small class="mr-1">mdi-tune-variant</v-icon>
+                    Filtros de Pesquisa
+                </div>
+                <v-row dense>
+                    <v-col cols="12" md="4">
                         <div class="text-caption mb-1">Período</div>
                         <v-menu
                             v-model="menuPeriodo"
@@ -23,466 +25,486 @@
                                     :value="periodoTexto"
                                     placeholder="Selecione o período"
                                     prepend-inner-icon="mdi-calendar"
-                                    readonly outlined dense clearable
-                                    :error-messages="errors.dataInicial || errors.dataFinal"
+                                    readonly outlined dense clearable hide-details
                                     v-bind="attrs"
                                     v-on="on"
-                                    @click:clear="periodo = []">
+                                    @click:clear="filtros.periodo = []">
                                 </v-text-field>
                             </template>
                             <v-date-picker
-                                v-model="periodo"
+                                v-model="filtros.periodo"
                                 range
-                                locale="pt-br"
-                                @change="menuPeriodo = false">
+                                no-title
+                                locale="pt-br">
+                                <v-spacer></v-spacer>
+                                <v-btn text color="primary" @click="menuPeriodo = false">OK</v-btn>
                             </v-date-picker>
                         </v-menu>
                     </v-col>
-                    <v-col cols="12" md="3">
+                    <v-col cols="12" md="4">
                         <div class="text-caption mb-1">Situação</div>
-                        <v-btn-toggle
-                            v-model="errors.CHAMADO_SITUACAO_ID"
-                            color="primary"
-                            mandatory
-                            dense
-                            >
-                            <v-btn
-                                v-for="item in situacoes"
-                                :key="item.id"
-                                :value="item.id"
-                                type="button">
-                                {{ item.text }}
-                            </v-btn>
-                        </v-btn-toggle>
+                        <v-select
+                            v-model="filtros.SITUACOES"
+                            :items="situacoesLista"
+                            item-value="COLUNA_ID"
+                            item-text="DESCRICAO"
+                            placeholder="Todas"
+                            multiple outlined dense clearable hide-details>
+                            <template v-slot:selection="{ item, index }">
+                                <v-chip v-if="index < 2" x-small label class="mr-1">{{ item.DESCRICAO }}</v-chip>
+                                <span v-else-if="index === 2" class="text-caption grey--text">
+                                    +{{ filtros.SITUACOES.length - 2 }}
+                                </span>
+                            </template>
+                        </v-select>
                     </v-col>
-                    <v-col cols="12" md="6">
+                    <v-col cols="12" md="4">
                         <div class="text-caption mb-1">Prioridade</div>
-                        <v-btn-toggle v-model="TG_PRIORIDADE_ID" dense>
-                            <v-btn
-                                v-for="item in prioridadesLista"
-                                :key="item.COLUNA_ID"
-                                :value="item.COLUNA_ID"
-                                :color="TG_PRIORIDADE_ID === item.COLUNA_ID ? item.cor : undefined"
-                                :class="{ 'white--text': TG_PRIORIDADE_ID === item.COLUNA_ID && item.cor !== 'yellow' }"
-                                type="button">
-                                <v-icon v-if="TG_PRIORIDADE_ID !== item.COLUNA_ID" :color="item.cor" x-small left>
-                                    mdi-circle
-                                </v-icon>
-                                {{ item.DESCRICAO }}
-                            </v-btn>
-                        </v-btn-toggle>
+                        <v-select
+                            v-model="filtros.PRIORIDADES"
+                            :items="prioridadesLista"
+                            item-value="COLUNA_ID"
+                            item-text="DESCRICAO"
+                            placeholder="Todas"
+                            multiple outlined dense clearable hide-details>
+                            <!-- O slot item substitui o v-list-item inteiro: repassar attrs/on para o clique funcionar. -->
+                            <template v-slot:item="{ item, attrs, on }">
+                                <v-list-item v-bind="attrs" v-on="on" dense>
+                                    <v-list-item-action class="my-0 mr-3">
+                                        <v-icon :color="attrs.inputValue ? 'primary' : undefined">
+                                            {{ attrs.inputValue ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline' }}
+                                        </v-icon>
+                                    </v-list-item-action>
+                                    <v-list-item-content>
+                                        <v-list-item-title>
+                                            <v-icon x-small :color="item.cor" class="mr-1">mdi-circle</v-icon>
+                                            {{ item.DESCRICAO }}
+                                        </v-list-item-title>
+                                    </v-list-item-content>
+                                </v-list-item>
+                            </template>
+                            <template v-slot:selection="{ item }">
+                                <v-chip x-small label class="mr-1" :color="`${coresPrioridade[item.COLUNA_ID] || 'grey'} lighten-4`">
+                                    <v-icon x-small left :color="coresPrioridade[item.COLUNA_ID]">mdi-circle</v-icon>
+                                    {{ item.DESCRICAO }}
+                                </v-chip>
+                            </template>
+                        </v-select>
                     </v-col>
-                </v-row>
-                <v-row>
-                    <v-col cols="12" md="6">
-                        <v-select 
-                            label="Unidade Solicitante" 
+
+                    <v-col cols="12" md="4">
+                        <div class="text-caption mb-1">Unidade Solicitante</div>
+                        <v-autocomplete
                             :items="unidadesSolicitantesAtivas"
-                            item-value="UNIDADE_ID" 
+                            item-value="UNIDADE_ID"
                             item-text="UNIDADE_NOME"
-                            v-model="errors.UNIDADE_ID_SOLICITANTE"
-                        >
-                        </v-select>
-                    </v-col>                
-                    <v-col cols="12" md="3">
-                        <v-select 
-                            label="Unidade Destino" 
+                            v-model="filtros.UNIDADE_ID_SOLICITANTE"
+                            placeholder="Todas"
+                            outlined dense clearable hide-details>
+                        </v-autocomplete>
+                    </v-col>
+                    <v-col cols="12" md="4">
+                        <div class="text-caption mb-1">Unidade Destino</div>
+                        <v-autocomplete
                             :items="unidadesDestinoAtivas"
-                            item-value="UNIDADE_ID" 
+                            item-value="UNIDADE_ID"
                             item-text="UNIDADE_NOME"
-                            v-model="errors.UNIDADE_ID_DESTINO"
-                        >
-                        </v-select>
-                    </v-col>                
-                    <v-col cols="12" md="3">
-                        <v-select label="Diagnóstico" :items="diagnosticosLista"
-                            item-value="DIAGNOSTICO_ID" item-text="DIAGNOSTICO_DESCRICAO"
-                            v-model="errors.DIAGNOSTICO_ID">
-                        </v-select>
-                    </v-col>                
-                </v-row>
-                <v-row>
-                    <v-col cols="12" md="6">
-                        <v-select label="Procedimento" :items="procedimentosLista"
-                            item-value="PROCEDIMENTO_ID" item-text="PROCEDIMENTO_DESCRICAO"
-                            v-model="errors.PROCEDIMENTO_ID">
-                        </v-select>
-                    </v-col>                
-                    <v-col cols="12" md="3">
+                            v-model="filtros.UNIDADE_ID_DESTINO"
+                            placeholder="Todas"
+                            outlined dense clearable hide-details>
+                        </v-autocomplete>
+                    </v-col>
+                    <v-col cols="12" md="4">
+                        <div class="text-caption mb-1">Diagnóstico</div>
+                        <v-autocomplete
+                            :items="diagnosticosLista"
+                            item-value="DIAGNOSTICO_ID"
+                            item-text="DIAGNOSTICO_DESCRICAO"
+                            v-model="filtros.DIAGNOSTICO_ID"
+                            placeholder="CID-10 / Descrição"
+                            prepend-inner-icon="mdi-magnify"
+                            outlined dense clearable hide-details>
+                        </v-autocomplete>
+                    </v-col>
+
+                    <v-col cols="12" md="4">
+                        <div class="text-caption mb-1">Procedimento</div>
+                        <v-autocomplete
+                            :items="procedimentosLista"
+                            item-value="PROCEDIMENTO_ID"
+                            item-text="PROCEDIMENTO_DESCRICAO"
+                            v-model="filtros.PROCEDIMENTO_ID"
+                            placeholder="Todos"
+                            outlined dense clearable hide-details>
+                        </v-autocomplete>
+                    </v-col>
+                    <v-col cols="12" md="4">
                         <div class="text-caption mb-1">Paciente em vulnerabilidade</div>
                         <v-btn-toggle
-                            v-model="errors.PACIENTE_VULNERABILIDADE_SOCIAL"
+                            v-model="filtros.PACIENTE_VULNERABILIDADE_SOCIAL"
+                            class="toggle-campo"
                             color="primary"
-                            mandatory
-                            dense>
+                            mandatory>
                             <v-btn
-                                v-for="item in pacientesVulnerabilidades"
-                                :key="item.id"
+                                v-for="item in vulnerabilidades"
+                                :key="item.text"
                                 :value="item.id"
+                                height="40"
                                 type="button">
                                 {{ item.text }}
                             </v-btn>
                         </v-btn-toggle>
                     </v-col>
-                    <v-col cols="12" md="3">
-                        <v-select 
-                            label="Veículos" 
+                    <v-col cols="12" md="4">
+                        <div class="text-caption mb-1">Veículo</div>
+                        <v-autocomplete
                             :items="veiculosLista"
-                            item-value="VEICULO_ID" 
+                            item-value="VEICULO_ID"
                             item-text="VEICULO_IDENTIFICACAO"
-                            v-model="errors.VEICULO_ID"
-                        >
-                        </v-select>
-                    </v-col>                
-                </v-row>
-                <v-row>
-                    <v-col cols="12">
-                        <v-radio-group
-                            v-model="formatoSaidaSelecionado"
-                            class="mt-0 pt-0"
-                            row dense hide-details="auto"
-                            name="formatoRelatorio"
-                            :error="!!errors.formatoRelatorio"
-                            :error-messages="errors.formatoRelatorio"
-                            label="Formato Saída:">
-                            <v-radio label="PDF" value="pdf"></v-radio>
-                            <v-radio label="XLSX" value="xlsx"></v-radio>
-                        </v-radio-group>
+                            v-model="filtros.VEICULO_ID"
+                            placeholder="Todos"
+                            outlined dense clearable hide-details>
+                        </v-autocomplete>
                     </v-col>
                 </v-row>
-                <v-row v-show="false">
-                    <v-text-field
-                        label="Nome do Relatório"
-                        type="text"
-                        name="relatorioNome"
-                        :error="errors.relatorioNome"
-                        :error-messages="errors.relatorioNome"
-                        v-model = "relatorioSaidaSelecionado"
-                    ></v-text-field>
-                </v-row>
+                <v-alert v-if="mensagemErro" type="error" dense outlined dismissible class="mt-3 mb-0" @input="mensagemErro = ''">
+                    {{ mensagemErro }}
+                </v-alert>
             </v-card-text>
             <v-divider></v-divider>
             <v-card-actions>
                 <v-spacer></v-spacer>
-                <v-btn color="primary" tile outlined :loading="carregando" @click="filtrar(1)">
+                <v-btn color="primary" tile @click="filtrar(1)" :loading="carregando">
+                    <v-icon left small>mdi-filter</v-icon>
                     Filtrar
                 </v-btn>
                 <v-btn color="primary" tile outlined @click="limparFiltros">
                     Limpar Filtros
                 </v-btn>
-                <v-btn color="primary" tile outlined :loading="exportando" @click="exportar">
-                    Exportar
+                <v-btn color="success" tile outlined :loading="exportando" @click="exportar">
+                    <v-icon left small>mdi-microsoft-excel</v-icon>
+                    Exportar Excel
                 </v-btn>
             </v-card-actions>
         </v-card>
-        <v-card class="mp4">
+
+        <!-- Top 10 -->
+        <v-row v-if="pesquisado" class="mt-2">
+            <v-col v-for="card in cardsIndicadores" :key="card.chave" cols="12" md="6">
+                <v-card class="fill-height">
+                    <v-card-title class="subtitle-1 font-weight-bold">
+                        <v-icon class="mr-2" small>{{ card.icone }}</v-icon>
+                        {{ card.titulo }}
+                    </v-card-title>
+                    <v-card-text>
+                        <v-progress-linear v-if="carregandoIndicadores" indeterminate color="primary"></v-progress-linear>
+                        <div v-else-if="!indicadores[card.chave].length" class="text-center grey--text py-4">
+                            Sem dados no período
+                        </div>
+                        <div v-else>
+                            <div v-for="(item, i) in indicadores[card.chave]" :key="card.chave + i" class="mb-2">
+                                <div class="d-flex justify-space-between text-body-2">
+                                    <span class="text-truncate pr-2" :title="item.DESCRICAO">
+                                        <strong>{{ i + 1 }}.</strong> {{ item.DESCRICAO || 'Não informado' }}
+                                    </span>
+                                    <strong>{{ item.TOTAL }}</strong>
+                                </div>
+                                <v-progress-linear
+                                    :value="percentual(card.chave, item.TOTAL)"
+                                    :color="card.cor"
+                                    height="8"
+                                    rounded>
+                                </v-progress-linear>
+                            </div>
+                        </div>
+                    </v-card-text>
+                </v-card>
+            </v-col>
+        </v-row>
+
+        <v-card class="mt-2">
             <v-card-title class="subtitle-1 font-weight-bold">
-                Resultados ({{ pagination.total }} chamados encontrados)
+                Resultados
+                <span v-if="pesquisado && !carregando" class="ml-1">
+                    ({{ pagination.total }} chamado{{ pagination.total !== 1 ? 's' : '' }} encontrado{{ pagination.total !== 1 ? 's' : '' }})
+                </span>
             </v-card-title>
 
-            <v-data-table
-                :headers="colunas"
-                :items="chamados"
-                item-key="CHAMADO_ID"
-                :items-per-page="-1"
-                hide-default-footer
-                dense
-                no-data-text="Nenhum chamado encontrado">
+            <v-progress-linear v-if="carregando" indeterminate color="primary"></v-progress-linear>
+            <v-simple-table dense class="tabela-resultados">
+                <thead>
+                    <tr>
+                        <th v-for="coluna in colunas" :key="coluna" class="text-left text-no-wrap">{{ coluna }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-if="!chamados.length">
+                        <td :colspan="colunas.length" class="text-center grey--text">
+                            {{ carregando ? 'Carregando...' : 'Nenhum chamado encontrado' }}
+                        </td>
+                    </tr>
+                    <tr v-for="item in chamados" :key="item.CHAMADO_ID">
+                        <td class="text-no-wrap">#{{ item.CHAMADO_ID }}</td>
+                        <td class="text-no-wrap">{{ formatarDataHora(item.CHAMADO_DATA) }}</td>
+                        <td>
+                            <v-chip v-if="item.chamadoSituacao" x-small label
+                                :color="`${coresSituacao[item.chamadoSituacao.TG_SITUACAO_ID] || 'grey'} lighten-4`"
+                                :text-color="`${coresSituacao[item.chamadoSituacao.TG_SITUACAO_ID] || 'grey'} darken-4`">
+                                {{ item.chamadoSituacao.situacao && item.chamadoSituacao.situacao.DESCRICAO }}
+                            </v-chip>
+                        </td>
+                        <td>
+                            <v-chip v-if="item.chamadoPrioridade" x-small label
+                                :color="`${coresPrioridade[item.chamadoPrioridade.COLUNA_ID] || 'grey'} lighten-4`">
+                                <v-icon x-small left :color="coresPrioridade[item.chamadoPrioridade.COLUNA_ID]">mdi-circle</v-icon>
+                                {{ item.chamadoPrioridade.DESCRICAO }}
+                            </v-chip>
+                        </td>
+                        <td>{{ item.unidadeSolicitante ? item.unidadeSolicitante.UNIDADE_NOME : '-' }}</td>
+                        <td>{{ item.unidadeDestino ? item.unidadeDestino.UNIDADE_NOME : '-' }}</td>
+                        <td>
+                            {{ item.chamadoDiagnostico && item.chamadoDiagnostico.diagnostico
+                                ? item.chamadoDiagnostico.diagnostico.DIAGNOSTICO_DESCRICAO : '-' }}
+                        </td>
+                        <td>
+                            {{ item.chamadoProcedimento && item.chamadoProcedimento.procedimento
+                                ? item.chamadoProcedimento.procedimento.PROCEDIMENTO_DESCRICAO : '-' }}
+                        </td>
+                        <td>
+                            <v-chip v-if="item.paciente" x-small label
+                                :color="item.paciente.PACIENTE_VULNERABILIDADE_SOCIAL ? 'red lighten-4' : 'grey lighten-3'">
+                                {{ item.paciente.PACIENTE_VULNERABILIDADE_SOCIAL ? 'Sim' : 'Não' }}
+                            </v-chip>
+                        </td>
+                        <td class="text-no-wrap">
+                            {{ item.chamadoEquipe && item.chamadoEquipe.equipe && item.chamadoEquipe.equipe.veiculo
+                                ? item.chamadoEquipe.equipe.veiculo.VEICULO_IDENTIFICACAO : '-' }}
+                        </td>
+                    </tr>
+                </tbody>
+            </v-simple-table>
 
-                <template v-slot:item.CHAMADO_ID="{ item }">
-                    #{{ item.CHAMADO_ID }}
-                </template>
+            <v-card-actions>
+                <v-row>
+                    <v-col>
+                        <v-pagination v-show="pagination.total" v-model="pagination.current_page"
+                            :length="pagination.last_page" total-visible="10" @input="filtrar"></v-pagination>
+                    </v-col>
+                </v-row>
+            </v-card-actions>
 
-                <template v-slot:item.CHAMADO_DATA="{ item }">
-                    {{ formatarDataHora(item.CHAMADO_DATA) }}
-                </template>
+            <v-divider></v-divider>
 
-                <template v-slot:item.chamadoSituacao.TG_SITUACAO_ID="{ item }">
-                    <v-chip v-if="item.chamadoSituacao" small label
-                        :color="`${coresSituacao[item.chamadoSituacao.TG_SITUACAO_ID] || 'grey'} lighten-4`"
-                        :text-color="`${coresSituacao[item.chamadoSituacao.TG_SITUACAO_ID] || 'grey'} darken-4`">
-                        {{ item.chamadoSituacao.situacao && item.chamadoSituacao.situacao.DESCRICAO }}
-                    </v-chip>
-                </template>
-
-                <template v-slot:item.chamadoPrioridade.COLUNA_ID="{ item }">
-                    <v-chip small label
-                        :color="`${coresPrioridade[item.chamadoPrioridade.COLUNA_ID] || 'grey'} lighten-4`">
-                        <v-icon x-small left :color="coresPrioridade[item.chamadoPrioridade.COLUNA_ID]">mdi-circle</v-icon>
-                        {{ item.chamadoPrioridade.DESCRICAO }}
-                    </v-chip>
-                </template>
-
-                <template v-slot:item.chamadoDiagnostico.DIAGNOSTICO_ID="{ item }">
-                    {{ item.chamadoDiagnostico.diagnostico.DIAGNOSTICO_DESCRICAO }}
-                </template>
-
-                <template v-slot:item.chamadoProcedimento.PROCEDIMENTO_ID="{ item }">
-                    {{ item.chamadoProcedimento && item.chamadoProcedimento.procedimento.PROCEDIMENTO_DESCRICAO }}
-                </template>
-
-                <template v-slot:item.paciente.PACIENTE_VULNERABILIDADE_SOCIAL="{ item }">
-                    <v-chip small label :color="item.paciente.PACIENTE_VULNERABILIDADE_SOCIAL === 1 ? 'red lighten-4' : 'grey lighten-3'">
-                        {{ item.paciente.PACIENTE_VULNERABILIDADE_SOCIAL }}
-                    </v-chip>
-                </template>
-
-                <template v-slot:item.acoes="{ item }">
-                    <div class="text-no-wrap">
-                        <v-btn icon small title="Visualizar" @click="visualizar(item)">
-                            <v-icon small>mdi-eye-outline</v-icon>
-                        </v-btn>
-                        <v-btn icon small title="Baixar" @click="baixar(item)">
-                            <v-icon small>mdi-download</v-icon>
-                        </v-btn>
-                        <v-btn icon small title="Editar" @click="editar(item)">
-                            <v-icon small>mdi-pencil-outline</v-icon>
-                        </v-btn>
-                    </div>
-                </template>
-            </v-data-table>
-
-            <v-pagination
-                v-if="pagination.last_page > 1"
-                v-model="pagination.current_page"
-                :length="pagination.last_page"
-                total-visible="10"
-                class="py-3"
-                @input="onPageChange">
-            </v-pagination>
+            <v-card-actions class="text-center">
+                <v-row>
+                    <v-col>
+                        <v-chip>
+                            {{ pagination.total }} registro{{ pagination.total !== 1 ? "s" : "" }}
+                        </v-chip>
+                    </v-col>
+                </v-row>
+            </v-card-actions>
         </v-card>
-         
     </div>
 </template>
 
 <script>
-import TratarErroAjax from "../assets/TratarErroAjax";
 import {mapGetters} from 'vuex';
+
 const filtrosIniciais = () => ({
     periodo: [],
-    CHAMADO_SITUACAO_ID: null,
-    TG_PRIORIDADE_ID: null,
+    SITUACOES: [],
+    PRIORIDADES: [],
     UNIDADE_ID_SOLICITANTE: null,
     UNIDADE_ID_DESTINO: null,
     DIAGNOSTICO_ID: null,
     PROCEDIMENTO_ID: null,
-    PACIENTE_VULNERABILIDADE_SOCIAL: 'Todos',
+    PACIENTE_VULNERABILIDADE_SOCIAL: 'todos',
     VEICULO_ID: null,
 });
+
+const indicadoresIniciais = () => ({
+    procedimentos: [],
+    diagnosticos: [],
+    unidadesDestino: [],
+    veiculos: [],
+});
+
+const paginacaoInicial = () => ({ current_page: 1, last_page: 1, total: 0, from: 0, to: 0 });
+
+const lista = valor => Object.values(valor?.data ?? valor ?? {});
+
 export default {
     name: "RelatoriosEIndicadores",
-    components: {TratarErroAjax},
     props: {
-        errors: { required: false },
         unidades: { type: [Array, Object], default: () => [] },
         diagnosticos: { type: [Array, Object], default: () => [] },
         procedimentos: { type: [Array, Object], default: () => [] },
         veiculos: { type: [Array, Object], default: () => [] },
         prioridades: { type: [Array, Object], default: () => [] },
-    },
-    mounted() {
-        // console.log(this.errors);
+        situacoes: { type: [Array, Object], default: () => [] },
     },
     data() {
         return {
-            chamados:[],
-            formatosSaida: [
-                {id: 'pdf', text: 'PDF'},
-                {id: 'xlsx', text: 'Excel'},
-                {id: 'docx', text: 'Word'},
-                {id: 'pptx', text: 'Power Point'},
-            ],
-            periodo: [],
-            eventosSelecionados: [],
-            dataDemanda: 0,
-            formatoSaidaSelecionado: 'pdf',
-            relatorioSaidaSelecionado: 'RelatoriosEIndicadores',
-            TG_PRIORIDADE_ID: null,
-            pacientesVulnerabilidades:[
-                {id: null, text:'Todos'},
-                {id: 1, text:'Sim'},
-                {id: 0, text:'Não'},
-            ],
-            situacoes:[
-                {id: '1', text:'Em análise'},
-                {id: '2', text:'Em atendimento'},
-            ],
+            filtros: filtrosIniciais(),
+            chamados: [],
+            indicadores: indicadoresIniciais(),
+            pagination: paginacaoInicial(),
             menuPeriodo: false,
             carregando: false,
-            exportando: false, 
-            pagination: { current_page: 1, last_page: 1, total: 0 },
-            colunas: [
-                { text: 'ID / Chamado', value: 'CHAMADO_ID' },
-                { text: 'Data / Hora', value: 'CHAMADO_DATA' },
-                { text: 'Situação', value: 'chamadoSituacao.TG_SITUACAO_ID' },
-                { text: 'Prioridade', value: 'chamadoPrioridade.COLUNA_ID' },
-                { text: 'Unidade Solicitante', value: 'unidadeSolicitante.UNIDADE_NOME' },
-                { text: 'Unidade Destino', value: 'unidadeDestino.UNIDADE_NOME' },
-                { text: 'Diagnóstico', value: 'chamadoDiagnostico.diagnostico.DIAGNOSTICO_DESCRICAO' },
-                { text: 'Procedimento', value: 'chamadoProcecimento.procedimento.PROCEDIMENTO_DESCRICAO' },
-                { text: 'Vulnerabilidade', value: 'paciente.PACIENTE_VULNERABILIDADE_SOCIAL' },
-                { text: 'Veículo', value: 'equipe.veiculo.VEICULO_IDENTIFICACAO' },
-                { text: 'Ações', value: 'acoes', sortable: false },
+            carregandoIndicadores: false,
+            exportando: false,
+            pesquisado: false,
+            mensagemErro: '',
+            vulnerabilidades: [
+                // Strings: no v-btn-toggle um value nulo vira o índice do botão.
+                { id: 'todos', text: 'Todos' },
+                { id: '1', text: 'Sim' },
+                { id: '0', text: 'Não' },
             ],
+            cardsIndicadores: [
+                { chave: 'procedimentos', titulo: 'Top 10 procedimentos mais solicitados', icone: 'mdi-medical-bag', cor: 'primary' },
+                { chave: 'diagnosticos', titulo: 'Top 10 diagnósticos mais indicados', icone: 'mdi-stethoscope', cor: 'deep-purple' },
+                { chave: 'unidadesDestino', titulo: 'Top 10 unidades destino mais utilizadas', icone: 'mdi-hospital-building', cor: 'teal' },
+                { chave: 'veiculos', titulo: 'Top 10 veículos com mais chamados', icone: 'mdi-ambulance', cor: 'orange darken-2' },
+            ],
+            colunas: [
+                'ID / Chamado', 'Data / Hora', 'Situação', 'Prioridade', 'Unidade Solicitante',
+                'Unidade Destino', 'Diagnóstico', 'Procedimento', 'Vulnerabilidade', 'Veículo',
+            ],
+            // Chave: TG_SITUACAO_ID (SituacaoChamadoEnum)
             coresSituacao: {
-                'Em atendimento': 'blue'
-                , 'Em análise': 'orange'
-                , 'Concluído': 'green'
-                , 'Em fila': 'purple'
-                , 'Aberto': 'grey',
+                1: 'grey', 2: 'orange', 3: 'blue', 4: 'green', 5: 'red', 6: 'purple', 7: 'red',
             },
             coresPrioridade: {
                 1: 'red', 2: 'orange', 3: 'amber', 4: 'green', 5: 'blue',
-            },            
-            // coresPrioridade: {
-            //     Vermelho: 'red', Laranja: 'orange', Amarelo: 'amber', Verde: 'green', Azul: 'blue',
-            // },            
+            },
         }
     },
     computed: {
         ...mapGetters({
             baseUrl: 'getBaseUrl'
         }),
-        // chamados() {
-        //     return this.$store.getters['ChamadoViewModule/getChamados'] || [];
-        // },
         unidadesSolicitantesAtivas() {
-
-            const lista = Object.values(this.unidades?.data ?? this.unidades ?? {});
-
-            return lista.filter(u =>
+            return lista(this.unidades).filter(u =>
                 u && Number(u.UNIDADE_ATIVO) === 1 && Number(u.UNIDADE_SOLICITANTE) === 1
             );
         },
-
         unidadesDestinoAtivas() {
-
-            const lista = Object.values(this.unidades?.data ?? this.unidades ?? {});
-
-            return lista.filter(u =>
+            return lista(this.unidades).filter(u =>
                 u && Number(u.UNIDADE_ATIVO) === 1 && Number(u.UNIDADE_SOLICITANTE) === 0
             );
         },
-
         diagnosticosLista() {
-
-            const lista = Object.values(this.diagnosticos?.data ?? this.diagnosticos ?? {});
-
-            return lista.filter(u =>
-                u && Number(u.DIAGNOSTICO_ATIVO) === 1
-            );
+            return lista(this.diagnosticos).filter(u => u && Number(u.DIAGNOSTICO_ATIVO) === 1);
         },
         procedimentosLista() {
-
-            const lista = Object.values(this.procedimentos?.data ?? this.procedimentos ?? {});
-
-            return lista.filter(u =>
-                u && Number(u.PROCEDIMENTO_ATIVO) === 1
-            );
+            return lista(this.procedimentos).filter(u => u && Number(u.PROCEDIMENTO_ATIVO) === 1);
         },
         veiculosLista() {
-
-            const lista = Object.values(this.veiculos?.data ?? this.veiculos ?? {});
-
-            return lista.filter(u =>
-                u && Number(u.VEICULO_ATIVO) === 1
-            );
+            return lista(this.veiculos).filter(u => u && Number(u.VEICULO_ATIVO) === 1);
+        },
+        prioridadesLista() {
+            return lista(this.prioridades);
+        },
+        situacoesLista() {
+            return lista(this.situacoes);
         },
         periodoTexto() {
-            return [...this.periodo]
+            return [...(this.filtros.periodo || [])]
                 .sort()
                 .map(d => d.split('-').reverse().join('/'))
                 .join(' a ');
         },
-        prioridadesLista() {
-            return Object.values(this.prioridades?.data ?? this.prioridades ?? {});
-        },        
+        parametros() {
+            return { ...this.filtros };
+        },
     },
-    created() {
-        this.limparCampos();
+    mounted() {
+        // Abre a tela já com os chamados e indicadores, sem filtros.
+        this.filtrar(1);
     },
-    methods:{
+    methods: {
+        percentual(chave, total) {
+            const maior = Math.max(...this.indicadores[chave].map(i => Number(i.TOTAL)), 1);
+            return (Number(total) / maior) * 100;
+        },
         formatarDataHora(valor) {
             if (!valor) return '-';
             const [data, hora = ''] = valor.replace('T', ' ').split(' ');
             return `${data.split('-').reverse().join('/')} - ${hora.slice(0, 5)}`;
-        },            
-        onPageChange(pagina) {
-            this.filtrar(pagina);   // estava this.errors(pagina)
         },
-        exportar() {
-            this.exportando = true;
-            const formato = this.formatoSaidaSelecionado;
-
-            axios.post(`${this.baseUrl}/relatorio/exportar`,
-                { ...this.errors, periodo: this.periodo, TG_PRIORIDADE_ID: this.TG_PRIORIDADE_ID, formato },
-                { responseType: 'blob' })
-                .then(({ data }) => {
-                    const link = document.createElement('a');
-                    link.href = URL.createObjectURL(data);
-                    link.download = `chamados.${formato}`;
-                    link.click();
-                    URL.revokeObjectURL(link.href);
-                })
-                .catch(e => console.error(e))
-                .finally(() => this.exportando = false);
-        },            
-        limparCampos() {
-            Object.entries(filtrosIniciais()).forEach(([campo, valor]) => {
-                this.$set(this.errors, campo, valor);
-            });
+        mensagemDe(e, padrao) {
+            return e?.response?.data?.message || padrao;
         },
         filtrar(pagina = 1) {
             this.carregando = true;
+            this.mensagemErro = '';
 
             axios.post(`${this.baseUrl}/relatorio/chamadosListar?page=${pagina}`, {
-                ...this.errors,
-                CHAMADO_DATA_PERIODO: this.periodo,
-                TG_PRIORIDADE_ID: this.TG_PRIORIDADE_ID,
+                ...this.parametros,
             })
-            .then(({ data }) => {
-                console.log('resposta:', data);   // para conferir o formato
-                this.chamados = data.data;
-                this.pagination = data;
-            })
-            .catch(e => console.error(e.response || e))
-            .finally(() => this.carregando = false);
+                .then(({ data }) => {
+                    this.chamados = data.data;
+                    this.pagination = data;
+                    this.pesquisado = true;
+                })
+                .catch(e => this.mensagemErro = this.mensagemDe(e, 'Não foi possível carregar os chamados.'))
+                .finally(() => this.carregando = false);
+
+            // Indicadores só mudam com os filtros, não com a página.
+            if (pagina === 1) {
+                this.carregarIndicadores();
+            }
+        },
+        carregarIndicadores() {
+            this.carregandoIndicadores = true;
+            axios.post(`${this.baseUrl}/relatorio/indicadores`, this.parametros)
+                .then(({ data }) => this.indicadores = { ...indicadoresIniciais(), ...data })
+                .catch(e => this.mensagemErro = this.mensagemDe(e, 'Não foi possível carregar os indicadores.'))
+                .finally(() => this.carregandoIndicadores = false);
+        },
+        exportar() {
+            this.exportando = true;
+            this.mensagemErro = '';
+
+            axios.post(`${this.baseUrl}/relatorio/exportar`, this.parametros, { responseType: 'blob' })
+                .then(({ data }) => {
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(data);
+                    link.download = 'RelatoriosEIndicadores.xlsx';
+                    link.click();
+                    URL.revokeObjectURL(link.href);
+                })
+                .catch(async e => {
+                    // Com responseType blob, a mensagem de erro chega como Blob.
+                    let mensagem = 'Não foi possível gerar o relatório.';
+                    try {
+                        const texto = await e.response.data.text();
+                        mensagem = JSON.parse(texto).message || mensagem;
+                    } catch (_) { /* mantém a mensagem padrão */ }
+                    this.mensagemErro = mensagem;
+                })
+                .finally(() => this.exportando = false);
         },
         limparFiltros() {
-
-            this.limparCampos();
-            this.chamados = [];
-            this.pagination = { current_page: 1, last_page: 1, total: 0 };
-            this.$store.commit('ChamadoViewModule/setChamados', []);
-            this.pagination = { current_page: 1, last_page: 1, total: 0 };
-            this.periodo = [];
-            this.TG_PRIORIDADE_ID = null;
-            this.unidadeSolicitante = null;
-            this.unidadeDestino = null;
-            this.diagnostico = null;
-            this.procedimento = null;
-            this.veiculo = null;
-            this.errors.CHAMADO_SITUACAO_ID = null;
+            this.filtros = filtrosIniciais();
+            this.mensagemErro = '';
+            this.filtrar(1);
         },
     },
 }
 </script>
 
 <style scoped>
-.chamado-card {
-    border-left: 4px solid #546e7a !important;
+/* Toggle na mesma altura dos campos outlined dense (40px), largura compacta. */
+.toggle-campo .v-btn {
+    min-width: 72px !important;
 }
 
-.chamado-desativada {
-    border-left-color: #bdbdbd !important;
-    background-color: #fafafa;
-    opacity: 0.85;
+.tabela-resultados td {
+    font-size: 0.8rem !important;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
 }
-
-.chamado-numero {
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: #263238;
-}
-
 </style>

@@ -10,6 +10,9 @@ use App\Models\TabelaGenerica;
 use App\Models\Unidade;
 use App\Models\Usuario;
 use App\Models\Veiculo;
+use App\MyLibs\RTG;
+use Carbon\Carbon;
+use Eltonwebnet\JasperRdr\JasperRdr;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Jaspersoft\Client\Client;
@@ -34,15 +37,100 @@ class RelatorioController extends Controller
         ];
     }    
 
-    public function chamadosListar(Request $request){
+    public function chamadosListar(Request $request)
+    {
+        return RelatorioChamado::listar($request->input());
+    }
 
-        // $parametros = 
-        // dd($request->input());
+    public function indicadores(Request $request)
+    {
+        return response()->json(RelatorioChamado::indicadores($request->input()));
+    }
 
-        $dados = RelatorioChamado::listar($request->input());
+    public function exportar(Request $request)
+    {
+        $filtros = $request->input();
+        $dados = RelatorioChamado::dadosExportacao($filtros);
 
-        return $dados;
+        if ($dados->isEmpty()) {
+            return response()->json(['message' => 'Nenhum chamado encontrado para os filtros informados.'], 422);
+        }
 
+        $periodo = RelatorioChamado::normalizarPeriodo($filtros['periodo'] ?? null);
+        $parametros = [
+            'pPeriodo' => $periodo
+                ? Carbon::parse($periodo[0])->format('d/m/Y') . ' a ' . Carbon::parse($periodo[1])->format('d/m/Y')
+                : 'Todo o período',
+            'pFiltros' => $this->descreverFiltros($filtros),
+            'pTotal' => (string) $dados->count(),
+            'pGeradoEm' => now()->format('d/m/Y H:i'),
+        ];
+
+        // O JasperRdr monta os parâmetros na linha de comando (exec): remove caracteres
+        // que o shell interpretaria (aspas, pipe, redirecionamento etc.).
+        $parametros = array_map(function ($v) {
+            return trim(str_replace(['"', '|', '&', '<', '>', '^', '%', '`', '$'], ' ', $v));
+        }, $parametros);
+
+        $result = JasperRdr::render(
+            json_encode($dados, JSON_UNESCAPED_UNICODE),
+            resource_path('reports/builds/RelatoriosEIndicadores.jasper'),
+            $parametros,
+            'xlsx'
+        );
+
+        if ($result['hasError']) {
+            // Em caso de erro o JasperRdr mantém o JSON de entrada no storage.
+            @unlink($result['json']);
+            return response()->json(['message' => 'Não foi possível gerar o relatório.'], 500);
+        }
+
+        return response()
+            ->download($result['report'], 'RelatoriosEIndicadores.xlsx', [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])
+            ->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Texto legível dos filtros aplicados (cabeçalho da planilha).
+     */
+    private function descreverFiltros(array $f)
+    {
+        $partes = [];
+        $ids = function ($v) {
+            return array_values(array_filter((array) $v, function ($x) { return $x !== null && $x !== ''; }));
+        };
+
+        if ($s = $ids($f['SITUACOES'] ?? [])) {
+            $partes[] = 'Situação: ' . TabelaGenerica::where('TABELA_ID', RTG::SITUACAO_CHAMADO)
+                ->whereIn('COLUNA_ID', $s)->pluck('DESCRICAO')->implode(', ');
+        }
+        if ($p = $ids($f['PRIORIDADES'] ?? [])) {
+            $partes[] = 'Prioridade: ' . TabelaGenerica::where('TABELA_ID', RTG::PRIORIDADE_PACIENTE)
+                ->whereIn('COLUNA_ID', $p)->pluck('DESCRICAO')->implode(', ');
+        }
+        if (!empty($f['UNIDADE_ID_SOLICITANTE'])) {
+            $partes[] = 'Unidade Solicitante: ' . optional(Unidade::find($f['UNIDADE_ID_SOLICITANTE']))->UNIDADE_NOME;
+        }
+        if (!empty($f['UNIDADE_ID_DESTINO'])) {
+            $partes[] = 'Unidade Destino: ' . optional(Unidade::find($f['UNIDADE_ID_DESTINO']))->UNIDADE_NOME;
+        }
+        if (!empty($f['DIAGNOSTICO_ID'])) {
+            $partes[] = 'Diagnóstico: ' . optional(Diagnostico::find($f['DIAGNOSTICO_ID']))->DIAGNOSTICO_DESCRICAO;
+        }
+        if (!empty($f['PROCEDIMENTO_ID'])) {
+            $partes[] = 'Procedimento: ' . optional(Procedimento::find($f['PROCEDIMENTO_ID']))->PROCEDIMENTO_DESCRICAO;
+        }
+        $vuln = $f['PACIENTE_VULNERABILIDADE_SOCIAL'] ?? null;
+        if (in_array($vuln, [0, 1, '0', '1'], true)) {
+            $partes[] = 'Vulnerabilidade: ' . ((int) $vuln ? 'Sim' : 'Não');
+        }
+        if (!empty($f['VEICULO_ID'])) {
+            $partes[] = 'Veículo: ' . optional(Veiculo::find($f['VEICULO_ID']))->VEICULO_IDENTIFICACAO;
+        }
+
+        return $partes ? implode('; ', $partes) : 'Nenhum';
     }
 
     public function relatoriosEIndicadores(Request $request)
@@ -93,7 +181,14 @@ class RelatorioController extends Controller
             'VEICULO_ATIVO' => 1
         ]));
 
-        return view('relatorio.relatorios_e_indicadores', compact('unidades', 'diagnosticos','procedimentos', 'veiculos', 'prioridades'))
+        $situacoes = TabelaGenerica::situacaoChamado()
+            ->whereIn('COLUNA_ID', RelatorioChamado::SITUACOES_FILTRO)
+            ->sortBy(function ($s) {
+                return array_search((int) $s->COLUNA_ID, RelatorioChamado::SITUACOES_FILTRO);
+            })
+            ->values();
+
+        return view('relatorio.relatorios_e_indicadores', compact('unidades', 'diagnosticos','procedimentos', 'veiculos', 'prioridades', 'situacoes'))
             ->with([
                 'usuario' => Usuario::getById(auth()->id()),
             ]);

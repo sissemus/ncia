@@ -89,6 +89,8 @@ Route::middleware(['auth', 'web', 'CompartilharVariaveis', 'alteracao.senha', 's
         Route::get('relatorio-prioridade-qtd-atendimentos', [RelatorioController::class, 'relatorioPrioridadeQtdAtendimentos']);
         Route::get('relatorios-e-indicadores', [RelatorioController::class, 'RelatoriosEIndicadores']);
         Route::post('chamadosListar', [RelatorioController::class, 'chamadosListar']);
+        Route::post('indicadores', [RelatorioController::class, 'indicadores']);
+        Route::post('exportar', [RelatorioController::class, 'exportar']);
         Route::post('relatorio_resumos_impressao', [RelatorioController::class, 'relatorioResumosImpressao']);
         Route::post('relatorio_veiculo_qtd_atend_impressao', [RelatorioController::class, 'relatorioVeiculoQtdAtendImpressao']);
         Route::post('relatorio_veiculo_qtd_atend_sc_impressao', [RelatorioController::class, 'relatorioVeiculoQtdAtendSCImpressao']);
