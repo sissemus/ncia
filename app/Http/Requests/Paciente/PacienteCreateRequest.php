@@ -16,8 +16,8 @@ class PacienteCreateRequest extends FormRequest
     public function rules()
     {
         return [
-            "PACIENTE_NOME" => ["required", "string", "max:150"],
-            "PACIENTE_NOME_SOCIAL" => ["nullable", "string", "max:150"],
+            "PACIENTE_NOME" => ["required", "string", "max:150", "not_regex:/\d/"],
+            "PACIENTE_NOME_SOCIAL" => ["nullable", "string", "max:150", "not_regex:/\d/"],
             "PACIENTE_CPF" => ["required", "cpf", Rule::unique("PACIENTE", "PACIENTE_CPF")],
             "PACIENTE_DT_NASCIMENTO" => ["required", "date", "before_or_equal:today"],
             "TG_SEXO_ID" => ["required", "integer"],
@@ -33,6 +33,14 @@ class PacienteCreateRequest extends FormRequest
             "PACIENTE_CPF" => "<b>CPF</b>",
             "PACIENTE_DT_NASCIMENTO" => "<b>DATA DE NASCIMENTO</b>",
             "TG_SEXO_ID" => "<b>SEXO AO NASCIMENTO</b>",
+        ];
+    }
+
+    public function messages()
+    {
+        return [
+            "PACIENTE_NOME.not_regex" => "O campo :attribute não pode conter números.",
+            "PACIENTE_NOME_SOCIAL.not_regex" => "O campo :attribute não pode conter números.",
         ];
     }
 

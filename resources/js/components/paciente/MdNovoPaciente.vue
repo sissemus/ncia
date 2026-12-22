@@ -45,12 +45,12 @@
 
                         <v-row>
                             <v-col cols="12" md="6">
-                                <v-text-field label="Nome Completo*" autocomplete="off"
+                                <v-text-field label="Nome Completo*" autocomplete="off" :rules="regrasNome"
                                     v-model="paciente.PACIENTE_NOME"></v-text-field>
                             </v-col>
 
                             <v-col cols="12" md="6">
-                                <v-text-field label="Nome Social" autocomplete="off" clearable
+                                <v-text-field label="Nome Social" autocomplete="off" clearable :rules="regrasNome"
                                     v-model="paciente.PACIENTE_NOME_SOCIAL"></v-text-field>
                             </v-col>
                         </v-row>
@@ -95,7 +95,8 @@ export default {
     data() {
         return {
             msgId: "msgMdNovoPaciente",
-            msgIdDebug: "msgMdNovoPacienteDebug"
+            msgIdDebug: "msgMdNovoPacienteDebug",
+            regrasNome: [v => !/\d/.test(v || "") || "O nome não pode conter números."]
         }
     },
 
