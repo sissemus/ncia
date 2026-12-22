@@ -7,6 +7,7 @@
 	<property name="net.sf.jasperreports.export.xls.collapse.row.span" value="false"/>
 	<property name="net.sf.jasperreports.export.xls.sheet.names.all" value="Chamados"/>
 	<style name="Titulo" fontName="SansSerif" fontSize="14" isBold="true" vTextAlign="Middle"/>
+	<style name="Sistema" fontName="SansSerif" fontSize="10" isBold="true" forecolor="#546E7A" vTextAlign="Middle"/>
 	<style name="Info" fontName="SansSerif" fontSize="10" vTextAlign="Middle"/>
 	<style name="Cabecalho" mode="Opaque" backcolor="#37474F" forecolor="#FFFFFF" fontName="SansSerif" fontSize="10" isBold="true" vTextAlign="Middle">
 		<box leftPadding="3" rightPadding="3"><pen lineWidth="0.5" lineColor="#90A4AE"/></box>
@@ -14,10 +15,26 @@
 	<style name="Celula" fontName="SansSerif" fontSize="9" vTextAlign="Middle">
 		<box leftPadding="3" rightPadding="3"><pen lineWidth="0.5" lineColor="#CFD8DC"/></box>
 	</style>
-	<parameter name="pPeriodo" class="java.lang.String"/>
-	<parameter name="pFiltros" class="java.lang.String"/>
-	<parameter name="pTotal" class="java.lang.String"/>
-	<parameter name="pGeradoEm" class="java.lang.String"/>
+	<parameter name="pPeriodoB64" class="java.lang.String"/>
+	<parameter name="pFiltrosB64" class="java.lang.String"/>
+	<parameter name="pTotalB64" class="java.lang.String"/>
+	<parameter name="pGeradoEmB64" class="java.lang.String"/>
+	<parameter name="pSistemaB64" class="java.lang.String"/>
+	<parameter name="pPeriodo" class="java.lang.String" isForPrompting="false">
+		<defaultValueExpression><![CDATA[$P{pPeriodoB64} == null ? "" : new String(java.util.Base64.getDecoder().decode($P{pPeriodoB64}), java.nio.charset.StandardCharsets.UTF_8)]]></defaultValueExpression>
+	</parameter>
+	<parameter name="pFiltros" class="java.lang.String" isForPrompting="false">
+		<defaultValueExpression><![CDATA[$P{pFiltrosB64} == null ? "" : new String(java.util.Base64.getDecoder().decode($P{pFiltrosB64}), java.nio.charset.StandardCharsets.UTF_8)]]></defaultValueExpression>
+	</parameter>
+	<parameter name="pTotal" class="java.lang.String" isForPrompting="false">
+		<defaultValueExpression><![CDATA[$P{pTotalB64} == null ? "" : new String(java.util.Base64.getDecoder().decode($P{pTotalB64}), java.nio.charset.StandardCharsets.UTF_8)]]></defaultValueExpression>
+	</parameter>
+	<parameter name="pGeradoEm" class="java.lang.String" isForPrompting="false">
+		<defaultValueExpression><![CDATA[$P{pGeradoEmB64} == null ? "" : new String(java.util.Base64.getDecoder().decode($P{pGeradoEmB64}), java.nio.charset.StandardCharsets.UTF_8)]]></defaultValueExpression>
+	</parameter>
+	<parameter name="pSistema" class="java.lang.String" isForPrompting="false">
+		<defaultValueExpression><![CDATA[$P{pSistemaB64} == null ? "" : new String(java.util.Base64.getDecoder().decode($P{pSistemaB64}), java.nio.charset.StandardCharsets.UTF_8)]]></defaultValueExpression>
+	</parameter>
 	<field name="CHAMADO_ID" class="java.lang.String"/>
 	<field name="CHAMADO_DATA" class="java.lang.String"/>
 	<field name="SITUACAO" class="java.lang.String"/>
@@ -29,22 +46,26 @@
 	<field name="VULNERABILIDADE" class="java.lang.String"/>
 	<field name="VEICULO" class="java.lang.String"/>
 	<title>
-		<band height="80" splitType="Stretch">
+		<band height="88" splitType="Stretch">
+			<textField isBlankWhenNull="true">
+				<reportElement style="Sistema" x="0" y="0" width="1220" height="16" uuid="b36477fd-1c31-471a-832c-75bb4b52b447"/>
+				<textFieldExpression><![CDATA[$P{pSistema}]]></textFieldExpression>
+			</textField>
 			<staticText>
-				<reportElement style="Titulo" x="0" y="0" width="1220" height="24" uuid="18d55add-5bea-4e4e-87ac-0e988aee4210"/>
+				<reportElement style="Titulo" x="0" y="16" width="1220" height="24" uuid="18d55add-5bea-4e4e-87ac-0e988aee4210"/>
 				<text><![CDATA[Relatórios e Indicadores - Chamados]]></text>
 			</staticText>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement style="Info" stretchType="RelativeToTallestObject" x="0" y="24" width="1220" height="16" uuid="57357f2b-3af7-4909-b445-6c5d406fb16e"/>
+				<reportElement style="Info" stretchType="RelativeToTallestObject" x="0" y="40" width="1220" height="16" uuid="57357f2b-3af7-4909-b445-6c5d406fb16e"/>
 				<textFieldExpression><![CDATA["Período: " + $P{pPeriodo}]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement style="Info" stretchType="RelativeToTallestObject" x="0" y="40" width="1220" height="16" uuid="69af6c95-5f8d-4f02-8457-074b7efbc99a"/>
+				<reportElement style="Info" stretchType="RelativeToTallestObject" x="0" y="56" width="1220" height="16" uuid="69af6c95-5f8d-4f02-8457-074b7efbc99a"/>
 				<textFieldExpression><![CDATA["Filtros: " + $P{pFiltros}]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement style="Info" stretchType="RelativeToTallestObject" x="0" y="56" width="1220" height="16" uuid="ffebc9f1-9868-4adc-941c-8d38de6740b6"/>
-				<textFieldExpression><![CDATA["Total de chamados: " + $P{pTotal} + "    Gerado em: " + $P{pGeradoEm}]]></textFieldExpression>
+				<reportElement style="Info" stretchType="RelativeToTallestObject" x="0" y="72" width="1220" height="16" uuid="ffebc9f1-9868-4adc-941c-8d38de6740b6"/>
+				<textFieldExpression><![CDATA["Total de chamados: " + $P{pTotal} + "    Gerado em: " + $P{pGeradoEm} + " by Superintendência de Informação e Tecnologia - SIT"]]></textFieldExpression>
 			</textField>
 		</band>
 	</title>

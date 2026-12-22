@@ -85,7 +85,7 @@ class RelatorioChamado extends Model
     /**
      * Situações exibidas no filtro, na ordem do fluxo (ids de SituacaoChamadoEnum).
      */
-    const SITUACOES_FILTRO = [1, 2, 6, 3, 4, 5];
+    const SITUACOES_FILTRO = [1, 2, 6, 3, 4, 7, 5];
 
     /**
      * Normaliza o período vindo do v-date-picker (1 ou 2 datas, em qualquer ordem)
@@ -156,7 +156,7 @@ class RelatorioChamado extends Model
     }
 
     /**
-     * Top 10 por procedimento, diagnóstico, unidade destino e veículo, dentro dos filtros.
+     * Top 5 por procedimento, unidade solicitante, unidade destino e veículo, dentro dos filtros.
      */
     public static function indicadores(array $f)
     {
@@ -170,7 +170,7 @@ class RelatorioChamado extends Model
                 ->groupBy(\DB::raw($descricao))
                 ->orderByDesc('TOTAL')
                 ->orderBy(\DB::raw($descricao))
-                ->limit(10)
+                ->limit(5)
                 ->get();
         };
 
@@ -184,10 +184,9 @@ class RelatorioChamado extends Model
                     ->join('PROCEDIMENTO', 'PROCEDIMENTO.PROCEDIMENTO_ID', '=', 'CHAMADO_PROCEDIMENTO.PROCEDIMENTO_ID'),
                 'PROCEDIMENTO.PROCEDIMENTO_DESCRICAO'
             ),
-            'diagnosticos' => $top(
-                $base()->join('CHAMADO_DIAGNOSTICO', 'CHAMADO_DIAGNOSTICO.CHAMADO_ID', '=', 'CHAMADO.CHAMADO_ID')
-                    ->join('DIAGNOSTICO', 'DIAGNOSTICO.DIAGNOSTICO_ID', '=', 'CHAMADO_DIAGNOSTICO.DIAGNOSTICO_ID'),
-                'DIAGNOSTICO.DIAGNOSTICO_DESCRICAO'
+            'unidadesSolicitantes' => $top(
+                $base()->join('UNIDADE', 'UNIDADE.UNIDADE_ID', '=', 'CHAMADO.UNIDADE_ID_SOLICITANTE'),
+                'UNIDADE.UNIDADE_NOME'
             ),
             'unidadesDestino' => $top(
                 $base()->join('UNIDADE', 'UNIDADE.UNIDADE_ID', '=', 'CHAMADO.UNIDADE_ID_DESTINO'),

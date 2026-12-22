@@ -36,8 +36,11 @@
                                 range
                                 no-title
                                 locale="pt-br">
+                                <span class="text-caption grey--text">
+                                    {{ filtros.periodo.length < 2 ? 'Selecione a data inicial e a final' : periodoTexto }}
+                                </span>
                                 <v-spacer></v-spacer>
-                                <v-btn text color="primary" @click="menuPeriodo = false">OK</v-btn>
+                                <v-btn text color="primary" :disabled="filtros.periodo.length < 2" @click="menuPeriodo = false">OK</v-btn>
                             </v-date-picker>
                         </v-menu>
                     </v-col>
@@ -95,9 +98,9 @@
                     <v-col cols="12" md="4">
                         <div class="text-caption mb-1">Unidade Solicitante</div>
                         <v-autocomplete
-                            :items="unidadesSolicitantesAtivas"
+                            :items="unidadesLista"
                             item-value="UNIDADE_ID"
-                            item-text="UNIDADE_NOME"
+                            item-text="ROTULO"
                             v-model="filtros.UNIDADE_ID_SOLICITANTE"
                             placeholder="Todas"
                             outlined dense clearable hide-details>
@@ -106,9 +109,9 @@
                     <v-col cols="12" md="4">
                         <div class="text-caption mb-1">Unidade Destino</div>
                         <v-autocomplete
-                            :items="unidadesDestinoAtivas"
+                            :items="unidadesLista"
                             item-value="UNIDADE_ID"
-                            item-text="UNIDADE_NOME"
+                            item-text="ROTULO"
                             v-model="filtros.UNIDADE_ID_DESTINO"
                             placeholder="Todas"
                             outlined dense clearable hide-details>
@@ -119,7 +122,7 @@
                         <v-autocomplete
                             :items="diagnosticosLista"
                             item-value="DIAGNOSTICO_ID"
-                            item-text="DIAGNOSTICO_DESCRICAO"
+                            item-text="ROTULO"
                             v-model="filtros.DIAGNOSTICO_ID"
                             placeholder="CID-10 / Descrição"
                             prepend-inner-icon="mdi-magnify"
@@ -132,7 +135,7 @@
                         <v-autocomplete
                             :items="procedimentosLista"
                             item-value="PROCEDIMENTO_ID"
-                            item-text="PROCEDIMENTO_DESCRICAO"
+                            item-text="ROTULO"
                             v-model="filtros.PROCEDIMENTO_ID"
                             placeholder="Todos"
                             outlined dense clearable hide-details>
@@ -160,7 +163,7 @@
                         <v-autocomplete
                             :items="veiculosLista"
                             item-value="VEICULO_ID"
-                            item-text="VEICULO_IDENTIFICACAO"
+                            item-text="ROTULO"
                             v-model="filtros.VEICULO_ID"
                             placeholder="Todos"
                             outlined dense clearable hide-details>
@@ -188,7 +191,7 @@
             </v-card-actions>
         </v-card>
 
-        <!-- Top 10 -->
+        <!-- Top 5 -->
         <v-row v-if="pesquisado" class="mt-2">
             <v-col v-for="card in cardsIndicadores" :key="card.chave" cols="12" md="6">
                 <v-card class="fill-height">
@@ -325,7 +328,7 @@ const filtrosIniciais = () => ({
 
 const indicadoresIniciais = () => ({
     procedimentos: [],
-    diagnosticos: [],
+    unidadesSolicitantes: [],
     unidadesDestino: [],
     veiculos: [],
 });
@@ -333,6 +336,14 @@ const indicadoresIniciais = () => ({
 const paginacaoInicial = () => ({ current_page: 1, last_page: 1, total: 0, from: 0, to: 0 });
 
 const lista = valor => Object.values(valor?.data ?? valor ?? {});
+
+// Acrescenta o campo ROTULO (nome + " (inativo)" quando for o caso) para os selects.
+const comRotulo = (valor, campoNome, campoAtivo) => lista(valor)
+    .filter(Boolean)
+    .map(item => ({
+        ...item,
+        ROTULO: item[campoNome] + (Number(item[campoAtivo]) === 1 ? '' : ' (inativo)'),
+    }));
 
 export default {
     name: "RelatoriosEIndicadores",
@@ -363,10 +374,10 @@ export default {
                 { id: '0', text: 'Não' },
             ],
             cardsIndicadores: [
-                { chave: 'procedimentos', titulo: 'Top 10 procedimentos mais solicitados', icone: 'mdi-medical-bag', cor: 'primary' },
-                { chave: 'diagnosticos', titulo: 'Top 10 diagnósticos mais indicados', icone: 'mdi-stethoscope', cor: 'deep-purple' },
-                { chave: 'unidadesDestino', titulo: 'Top 10 unidades destino mais utilizadas', icone: 'mdi-hospital-building', cor: 'teal' },
-                { chave: 'veiculos', titulo: 'Top 10 veículos com mais chamados', icone: 'mdi-ambulance', cor: 'orange darken-2' },
+                { chave: 'procedimentos', titulo: 'Top 5 procedimentos mais solicitados', icone: 'mdi-medical-bag', cor: 'primary' },
+                { chave: 'unidadesSolicitantes', titulo: 'Top 5 unidades solicitantes com maior quantidade de chamados', icone: 'mdi-hospital-marker', cor: 'deep-purple' },
+                { chave: 'unidadesDestino', titulo: 'Top 5 unidades destino mais utilizadas', icone: 'mdi-hospital-building', cor: 'teal' },
+                { chave: 'veiculos', titulo: 'Top 5 veículos com mais chamados', icone: 'mdi-ambulance', cor: 'orange darken-2' },
             ],
             colunas: [
                 'ID / Chamado', 'Data / Hora', 'Situação', 'Prioridade', 'Unidade Solicitante',
@@ -385,24 +396,18 @@ export default {
         ...mapGetters({
             baseUrl: 'getBaseUrl'
         }),
-        unidadesSolicitantesAtivas() {
-            return lista(this.unidades).filter(u =>
-                u && Number(u.UNIDADE_ATIVO) === 1 && Number(u.UNIDADE_SOLICITANTE) === 1
-            );
-        },
-        unidadesDestinoAtivas() {
-            return lista(this.unidades).filter(u =>
-                u && Number(u.UNIDADE_ATIVO) === 1 && Number(u.UNIDADE_SOLICITANTE) === 0
-            );
+        // Listas completas (incluindo inativos, pois o relatório cobre o histórico).
+        unidadesLista() {
+            return comRotulo(this.unidades, 'UNIDADE_NOME', 'UNIDADE_ATIVO');
         },
         diagnosticosLista() {
-            return lista(this.diagnosticos).filter(u => u && Number(u.DIAGNOSTICO_ATIVO) === 1);
+            return comRotulo(this.diagnosticos, 'DIAGNOSTICO_DESCRICAO', 'DIAGNOSTICO_ATIVO');
         },
         procedimentosLista() {
-            return lista(this.procedimentos).filter(u => u && Number(u.PROCEDIMENTO_ATIVO) === 1);
+            return comRotulo(this.procedimentos, 'PROCEDIMENTO_DESCRICAO', 'PROCEDIMENTO_ATIVO');
         },
         veiculosLista() {
-            return lista(this.veiculos).filter(u => u && Number(u.VEICULO_ATIVO) === 1);
+            return comRotulo(this.veiculos, 'VEICULO_IDENTIFICACAO', 'VEICULO_ATIVO');
         },
         prioridadesLista() {
             return lista(this.prioridades);
@@ -418,6 +423,14 @@ export default {
         },
         parametros() {
             return { ...this.filtros };
+        },
+    },
+    watch: {
+        // Fechou o calendário com uma data só: considera o período daquele dia.
+        menuPeriodo(aberto) {
+            if (!aberto && this.filtros.periodo.length === 1) {
+                this.filtros.periodo = [this.filtros.periodo[0], this.filtros.periodo[0]];
+            }
         },
     },
     mounted() {
@@ -477,13 +490,13 @@ export default {
                     URL.revokeObjectURL(link.href);
                 })
                 .catch(async e => {
-                    // Com responseType blob, a mensagem de erro chega como Blob.
-                    let mensagem = 'Não foi possível gerar o relatório.';
-                    try {
-                        const texto = await e.response.data.text();
-                        mensagem = JSON.parse(texto).message || mensagem;
-                    } catch (_) { /* mantém a mensagem padrão */ }
-                    this.mensagemErro = mensagem;
+                    // O interceptor do App.vue já converte o erro (Blob JSON) em objeto;
+                    // se ainda vier como Blob, lê aqui.
+                    let dados = e?.response?.data;
+                    if (dados instanceof Blob) {
+                        try { dados = JSON.parse(await dados.text()); } catch (_) { dados = null; }
+                    }
+                    this.mensagemErro = dados?.message || 'Não foi possível gerar o relatório.';
                 })
                 .finally(() => this.exportando = false);
         },

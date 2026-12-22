@@ -64,13 +64,17 @@ class RelatorioController extends Controller
             'pFiltros' => $this->descreverFiltros($filtros),
             'pTotal' => (string) $dados->count(),
             'pGeradoEm' => now()->format('d/m/Y H:i'),
+            'pSistema' => 'CIA - Central Interna de Ambulância',
         ];
 
-        // O JasperRdr monta os parâmetros na linha de comando (exec): remove caracteres
-        // que o shell interpretaria (aspas, pipe, redirecionamento etc.).
-        $parametros = array_map(function ($v) {
-            return trim(str_replace(['"', '|', '&', '<', '>', '^', '%', '`', '$'], ' ', $v));
-        }, $parametros);
+        // O JasperRdr passa os parâmetros pela linha de comando, onde a codificação depende do
+        // ambiente (cmd/Apache/locale) e quebra os acentos. Envia em Base64 (só ASCII) e o
+        // relatório decodifica em UTF-8 (parâmetros "...B64" no .jrxml).
+        $parametrosB64 = [];
+        foreach ($parametros as $nome => $valor) {
+            $parametrosB64[$nome . 'B64'] = base64_encode((string) $valor);
+        }
+        $parametros = $parametrosB64;
 
         $result = JasperRdr::render(
             json_encode($dados, JSON_UNESCAPED_UNICODE),
@@ -135,19 +139,10 @@ class RelatorioController extends Controller
 
     public function relatoriosEIndicadores(Request $request)
     {
-        $unidades = Unidade::pesquisar(new Request([
-            'UNIDADE_NOME' => null,
-            'UNIDADE_ATIVO' => 1,
-            'UNIDADE_SOLICITANTE' => null,
-        ]));
-
-        $diagnosticos = Diagnostico::pesquisar(new Request([
-            'DIAGNOSTICO_ATIVO' => 1
-        ]));
-
-        $procedimentos = Procedimento::pesquisar(new Request([
-            'PROCEDIMENTO_ATIVO' => 1
-        ]));
+        // Listas completas (sem paginação), incluindo inativos: o relatório cobre o histórico.
+        $unidades = Unidade::orderBy('UNIDADE_NOME')->get();
+        $diagnosticos = Diagnostico::orderBy('DIAGNOSTICO_DESCRICAO')->get();
+        $procedimentos = Procedimento::orderBy('PROCEDIMENTO_DESCRICAO')->get();
 
         $cores = [
             'VERMELHO' => 'red',
@@ -177,9 +172,7 @@ class RelatorioController extends Controller
 
         // dd($prioridades);
 
-        $veiculos = Veiculo::pesquisar(new Request([
-            'VEICULO_ATIVO' => 1
-        ]));
+        $veiculos = Veiculo::orderBy('VEICULO_IDENTIFICACAO')->get();
 
         $situacoes = TabelaGenerica::situacaoChamado()
             ->whereIn('COLUNA_ID', RelatorioChamado::SITUACOES_FILTRO)
